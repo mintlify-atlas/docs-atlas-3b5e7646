@@ -1,0 +1,331 @@
+---
+title: "C++ Integration"
+description: "Use Slint from C++ via CMake. Covers FetchContent setup, generated headers, component instantiation, properties, callbacks, models, threading, and a complete example."
+---
+
+Slint's C++ API integrates with CMake. You write your UI in `.slint` files, the CMake build system compiles them to C++ headers, and you use the generated types in your application code.
+
+## Prerequisites
+
+- CMake 3.21 or newer
+- A C++ compiler with C++20 support (MSVC 2019 16.6 or later on Windows)
+- Rust toolchain (only needed when building Slint from source)
+- [Ninja](https://ninja-build.org) (recommended for efficient builds)
+
+## CMake setup
+
+### Option 1: FetchContent (recommended)
+
+The simplest way to use Slint is to let CMake download and build it automatically:
+
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(my_application LANGUAGES CXX)
+
+include(FetchContent)
+FetchContent_Declare(
+    Slint
+    GIT_REPOSITORY https://github.com/slint-ui/slint.git
+    # `release/1` auto-upgrades to the latest Slint >= 1.0.0 and < 2.0.0
+    GIT_TAG release/1
+    SOURCE_SUBDIR api/cpp
+)
+FetchContent_MakeAvailable(Slint)
+
+add_executable(my_application main.cpp)
+target_link_libraries(my_application PRIVATE Slint::Slint)
+slint_target_sources(my_application ui/main.slint)
+
+# On Windows, copy the Slint DLL next to the binary
+if (WIN32)
+    add_custom_command(
+        TARGET my_application POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy
+            $<TARGET_RUNTIME_DLLS:my_application>
+            $<TARGET_FILE_DIR:my_application>
+        COMMAND_EXPAND_LISTS
+    )
+endif()
+```
+
+### Option 2: find_package with pre-built binaries
+
+Download a pre-built package from the [Slint releases page](https://github.com/slint-ui/slint/releases), extract it, and add the installation directory to your `CMAKE_PREFIX_PATH`:
+
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(my_application LANGUAGES CXX)
+
+find_package(Slint REQUIRED)
+
+add_executable(my_application main.cpp)
+target_link_libraries(my_application PRIVATE Slint::Slint)
+slint_target_sources(my_application ui/main.slint)
+```
+
+<Tip>
+Use `-GNinja` when invoking CMake for the most efficient builds and accurate `.slint` dependency tracking:
+
+```bash
+cmake -GNinja -DCMAKE_BUILD_TYPE=Release -B build
+cmake --build build
+```
+</Tip>
+
+## The slint_target_sources command
+
+`slint_target_sources(<target> <file.slint> ...)` registers `.slint` files with CMake. During the build, each `.slint` file is compiled to a C++ header in the build directory. Include the header by name:
+
+```cpp
+// If your .slint file is named "my_window.slint", include:
+#include "my_window.h"
+```
+
+## Instantiating a component
+
+Each exported component that inherits `Window` becomes a C++ class. Use `::create()` to get a `slint::ComponentHandle<T>`:
+
+```cpp
+#include "my_window.h"
+
+int main() {
+    auto window = MyWindow::create();
+    window->run();
+}
+```
+
+`ComponentHandle<T>` is a reference-counted smart pointer. It forwards all property, callback, and model access to the underlying component instance.
+
+## Properties
+
+For each top-level property `<name>` of type `T`, Slint generates:
+- `T get_<name>() const`
+- `void set_<name>(const T &value) const`
+
+```slint
+// my_window.slint
+export component MyWindow inherits Window {
+    in-out property <int> counter: 0;
+    in-out property <string> title: "Hello";
+}
+```
+
+```cpp
+// main.cpp
+auto window = MyWindow::create();
+
+int value = window->get_counter();
+window->set_counter(value + 1);
+
+slint::SharedString title = window->get_title();
+window->set_title("World");
+```
+
+## Callbacks
+
+For each callback `<name>`, Slint generates:
+- `void on_<name>(Functor && callback)` — registers a handler
+- `void invoke_<name>(<args>)` — invokes the callback from C++
+
+```slint
+// my_window.slint
+export component MyWindow inherits Window {
+    callback clicked();
+    callback item-selected(string);
+}
+```
+
+```cpp
+auto window = MyWindow::create();
+
+// Register a handler
+window->on_clicked([]() {
+    std::cout << "clicked!" << std::endl;
+});
+
+// Register a handler with arguments
+window->on_item_selected([](slint::SharedString name) {
+    std::cout << "Selected: " << std::string_view(name) << std::endl;
+});
+
+// Invoke a callback from C++
+window->invoke_clicked();
+window->invoke_item_selected("option-a");
+```
+
+## Models
+
+Use `slint::VectorModel<T>` to provide data for array-typed properties:
+
+```slint
+// my_window.slint
+export struct TodoItem {
+    title: string,
+    checked: bool,
+}
+
+export component MyWindow inherits Window {
+    in-out property <[TodoItem]> todo-model;
+}
+```
+
+```cpp
+#include "my_window.h"
+#include <memory>
+#include <vector>
+
+int main() {
+    auto window = MyWindow::create();
+
+    auto model = std::make_shared<slint::VectorModel<TodoItem>>(
+        std::vector<TodoItem>{
+            { "Write documentation", false },
+            { "Review pull requests", true },
+        }
+    );
+
+    window->set_todo_model(model);
+
+    window->on_todo_added([model](const slint::SharedString &text) {
+        model->push_back(TodoItem{ text, false });
+    });
+
+    window->run();
+}
+```
+
+## Common types
+
+| Slint type | C++ type | Notes |
+|---|---|---|
+| `string` | `slint::SharedString` | Implicitly constructible from `const char *` and `std::string` |
+| `color` | `slint::Color` | Use `slint::Color::from_rgb_uint8(r, g, b)` |
+| `brush` | `slint::Brush` | Solid color or gradient |
+| `image` | `slint::Image` | Load with `slint::Image::load_from_path()` |
+| `[T]` (array) | `std::shared_ptr<slint::Model<T>>` | Use `slint::VectorModel<T>` for mutable models |
+
+## Event loop and window management
+
+```cpp
+// Show and run (blocks until the window is closed)
+window->run();
+
+// Show without blocking (call run_event_loop separately)
+window->show();
+
+// Hide the window
+window->hide();
+
+// Run the event loop explicitly (after calling show() on one or more windows)
+slint::run_event_loop();
+```
+
+## Threading
+
+The event loop and all component access must happen on the main thread. To schedule work back onto the UI thread from a worker thread, use `slint::invoke_from_event_loop()`:
+
+```cpp
+#include <thread>
+
+auto weak = window->as_weak();
+
+std::thread worker([weak]() {
+    // Do work on a background thread
+    int result = do_heavy_computation();
+
+    slint::invoke_from_event_loop([weak, result]() {
+        if (auto w = weak.lock()) {
+            w->set_counter(result);
+        }
+    });
+});
+worker.detach();
+
+window->run();
+```
+
+## Complete example
+
+The following is a complete todo-list application.
+
+**`ui/todo.slint`**:
+```slint
+import { CheckBox, Button, ListView, LineEdit } from "std-widgets.slint";
+
+export struct TodoItem {
+    title: string,
+    checked: bool,
+}
+
+export component MainWindow inherits Window {
+    title: "Todo";
+    callback todo-added(string);
+    in-out property <[TodoItem]> todo-model;
+
+    VerticalLayout {
+        HorizontalLayout {
+            text-edit := LineEdit {
+                placeholder-text: "New todo...";
+                accepted(text) => { todo-added(text); }
+            }
+            Button {
+                text: "Add";
+                clicked => { todo-added(text-edit.text); }
+            }
+        }
+        ListView {
+            for todo in todo-model: HorizontalLayout {
+                CheckBox {
+                    text: todo.title;
+                    checked: todo.checked;
+                }
+            }
+        }
+    }
+}
+```
+
+**`CMakeLists.txt`**:
+```cmake
+cmake_minimum_required(VERSION 3.21)
+project(todo_app LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+
+include(FetchContent)
+FetchContent_Declare(
+    Slint
+    GIT_REPOSITORY https://github.com/slint-ui/slint.git
+    GIT_TAG release/1
+    SOURCE_SUBDIR api/cpp
+)
+FetchContent_MakeAvailable(Slint)
+
+add_executable(todo_app main.cpp)
+target_link_libraries(todo_app PRIVATE Slint::Slint)
+slint_target_sources(todo_app ui/todo.slint)
+```
+
+**`main.cpp`**:
+```cpp
+#include "todo.h"
+#include <memory>
+#include <vector>
+
+int main() {
+    auto app = MainWindow::create();
+
+    auto model = std::make_shared<slint::VectorModel<TodoItem>>(
+        std::vector<TodoItem>{
+            TodoItem{ "Write docs", false },
+        }
+    );
+    app->set_todo_model(model);
+
+    app->on_todo_added([model](const slint::SharedString &text) {
+        model->push_back(TodoItem{ text, false });
+    });
+
+    app->run();
+}
+```

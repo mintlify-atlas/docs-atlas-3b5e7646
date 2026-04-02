@@ -1,0 +1,308 @@
+---
+title: "Primitive Types"
+description: "All built-in primitive types in Slint: int, float, bool, string, length, duration, angle, color, brush, image, and more. Includes unit suffixes and type conversion rules."
+---
+
+Slint is a statically typed language with a rich set of primitive types. Every property has a declared type, and values are checked at compile time.
+
+## Boolean
+
+<Accordion title="bool">
+  A boolean whose value is either `true` or `false`.
+
+  **Default value:** `false`
+
+  ```slint
+  property <bool> is-visible: true;
+  property <bool> is-empty: "".is-empty; // true
+  ```
+</Accordion>
+
+## String
+
+<Accordion title="string">
+  Any sequence of UTF-8 encoded characters surrounded by double quotes is a `string`.
+
+  **Default value:** `""`
+
+  ```slint
+  export component Example inherits Text {
+      text: "hello";
+  }
+  ```
+
+  ### Escape sequences
+
+  | Escape | Result |
+  |--------|--------|
+  | `\"` | `"` |
+  | `\\` | `\` |
+  | `\n` | newline |
+  | `\u{x}` | Unicode code point (hex) |
+  | `\{expression}` | Result of evaluating expression |
+
+  <Note>The `\{...}` interpolation syntax is not valid inside the `slint!` macro in Rust.</Note>
+
+  ### String properties
+
+  - `is-empty` — `true` when the string contains no characters
+  - `character-count` — number of Unicode grapheme clusters
+
+  ```slint
+  export component Example {
+      property <bool> empty: "".is-empty;           // true
+      property <int>  count: "hello".character-count; // 5
+      property <int>  emoji: "👨‍👩‍👧‍👦".character-count;  // 1
+  }
+  ```
+
+  ### String methods
+
+  - `to-lowercase()` / `to-uppercase()` — convert case per Unicode rules
+  - `to-float()` — parse the string as a float; returns `0` if invalid
+  - `is-float()` — returns `true` if the string is a valid float
+
+  ```slint
+  export component Example {
+      property <string> lower: "HELLO".to-lowercase(); // "hello"
+      property <float>  val:   "1.5".to-float();       // 1.5
+      property <bool>   ok:    "1.5".is-float();       // true
+      property <float>  bad:   "abc".to-float();       // 0
+  }
+  ```
+</Accordion>
+
+## Numeric types
+
+<AccordionGroup>
+  <Accordion title="int">
+    A signed integer. Converts implicitly to and from `float` (truncated when converting from float).
+
+    **Default value:** `0`
+
+    ```slint
+    property <int> count: 42;
+    property <int> truncated: 45.8; // 45
+    ```
+  </Accordion>
+
+  <Accordion title="float">
+    A signed 32-bit floating point number. Numbers with a `%` suffix are divided by 100 automatically (`30%` == `0.30`).
+
+    **Default value:** `0`
+
+    ```slint
+    property <float> ratio: 0.5;
+    property <float> percent: 75%; // same as 0.75
+    ```
+
+    Convert to a formatted string using:
+    - `to-fixed(digits)` — fixed decimal places (like JS `toFixed()`)
+    - `to-precision(digits)` — significant digits (like JS `toPrecision()`)
+  </Accordion>
+
+  <Accordion title="angle">
+    An angle measurement. Accepts these literal suffixes: `deg`, `rad`, `turn`.
+
+    **Default value:** `0deg`
+
+    ```slint
+    property <angle> rotation: 90deg;
+    property <angle> half-turn: 0.5turn;
+    ```
+  </Accordion>
+
+  <Accordion title="duration">
+    A time duration for animations. Accepts `ms` (milliseconds) or `s` (seconds).
+
+    **Default value:** `0ms`
+
+    ```slint
+    property <duration> anim-duration: 250ms;
+    property <duration> one-second: 1s;
+    ```
+  </Accordion>
+
+  <Accordion title="percent">
+    A signed 32-bit float interpreted as a percentage. Literals must use the `%` suffix.
+
+    **Default value:** `0%`
+
+    ```slint
+    property <percent> progress: 75%;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Length types
+
+<AccordionGroup>
+  <Accordion title="length">
+    Used for `x`, `y`, `width`, and `height` coordinates. Accepts these unit suffixes:
+
+    | Suffix | Meaning |
+    |--------|---------|
+    | `px` | logical pixels |
+    | `pt` | points (1pt = 1/72 inch) |
+    | `in` | inches |
+    | `mm` | millimetres |
+    | `cm` | centimetres |
+    | `rem` | relative to default font size |
+    | `vw` | percent of viewport width |
+    | `vh` | percent of viewport height |
+
+    **Default value:** `0px`
+
+    ```slint
+    property <length> w: 200px;
+    property <length> font-relative: 1.5rem;
+    property <length> half-viewport: 50vw;
+    ```
+  </Accordion>
+
+  <Accordion title="physical-length">
+    An amount of physical pixels. To convert from integer, multiply by `1px`. To convert to float, divide by `1phx`.
+
+    **Default value:** `0phx`
+  </Accordion>
+
+  <Accordion title="relative-font-size">
+    A font size factor multiplied against `Window.default-font-size`. Can be converted to `length`.
+
+    **Default value:** `0rem`
+  </Accordion>
+</AccordionGroup>
+
+## Color and brush types
+
+<AccordionGroup>
+  <Accordion title="color">
+    An RGB color with an alpha channel, with 8-bit precision per channel. Accepts CSS color names and hex literals (`#RGB`, `#RRGGBB`, `#RGBA`, `#RRGGBBAA`).
+
+    **Default value:** `transparent`
+
+    See [Colors and Brushes](/reference/colors-and-brushes) for color functions and methods.
+  </Accordion>
+
+  <Accordion title="brush">
+    A special type that can hold either a `color` or a gradient value. Used by properties like `background` and `border-color`.
+
+    **Default value:** `transparent`
+
+    ```slint
+    property <brush> bg: @linear-gradient(90deg, blue 0%, red 100%);
+    ```
+
+    See [Colors and Brushes](/reference/colors-and-brushes) for full details.
+  </Accordion>
+</AccordionGroup>
+
+## Image type
+
+<Accordion title="image">
+  A reference to an image, loaded at compile time using `@image-url("...")`.
+
+  **Default value:** empty image
+
+  Slint looks for images:
+  1. At the absolute path, or relative to the current `.slint` file
+  2. In the include path used by the compiler
+
+  Supported formats: SVG, AVIF, BMP, GIF, HDR, ICO, JPEG, PNG, TGA, TIFF, WebP, and more.
+
+  ```slint
+  export component Example inherits Window {
+      preferred-width: 150px;
+      preferred-height: 50px;
+
+      in property <image> logo: @image-url("logo.svg");
+
+      HorizontalLayout {
+          Text { text: "Size: " + logo.width + "x" + logo.height; }
+          if logo.width > 0 : Image { source: logo; }
+      }
+  }
+  ```
+
+  Use `nine-slice(top right bottom left)` for 9-slice scaling:
+
+  ```slint
+  Image {
+      source: @image-url("border.png", nine-slice(30 30 30 30));
+  }
+  ```
+
+  Access the image's pixel dimensions via `.width` and `.height`.
+</Accordion>
+
+## Easing type
+
+<Accordion title="easing">
+  Defines the easing curve used in animations. Use values from the `Easing` namespace or reference them directly in `animate` blocks.
+
+  **Default value:** `linear`
+
+  Available curves (see [easings.net](https://easings.net) for visuals):
+
+  `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `ease-in-quad`, `ease-out-quad`, `ease-in-out-quad`, `ease-in-quart`, `ease-out-quart`, `ease-in-out-quart`, `ease-in-quint`, `ease-out-quint`, `ease-in-out-quint`, `ease-in-expo`, `ease-out-expo`, `ease-in-out-expo`, `ease-in-sine`, `ease-out-sine`, `ease-in-out-sine`, `ease-in-back`, `ease-out-back`, `ease-in-out-back`, `ease-in-circ`, `ease-out-circ`, `ease-in-out-circ`, `ease-in-elastic`, `ease-out-elastic`, `ease-in-out-elastic`, `ease-in-bounce`, `ease-out-bounce`, `ease-in-out-bounce`, `cubic-bezier(a, b, c, d)`
+
+  ```slint
+  animate x {
+      duration: 300ms;
+      easing: ease-out-bounce;
+  }
+  ```
+</Accordion>
+
+## Keys type
+
+<Accordion title="keys">
+  Represents a key combined with modifier flags. Used with the `@keys` macro to declare keyboard shortcuts.
+
+  Key bindings are based on **logical keys** — the character a key produces on the current keyboard layout — not the physical position of the key.
+
+  ```slint
+  export component Example inherits FocusScope {
+      undo := KeyBinding {
+          keys: @keys(Control + Z);
+          activated => { debug("UNDO") }
+      }
+
+      Text {
+          // "Press ⌘Z to undo!" on macOS, "Press Ctrl+Z to undo!" elsewhere
+          text: "Press \{undo.keys.to-string()} to undo!";
+      }
+  }
+  ```
+
+  Use `.to-string()` to get a platform-native description of the key combination.
+</Accordion>
+
+## Type conversions
+
+Slint requires explicit conversions in most cases, but allows some implicit conversions for convenience:
+
+- `int` ↔ `float` — implicit in both directions; `float` → `int` truncates
+- `int` and `float` → `string` — implicit
+- `physical-length`, `relative-font-size`, `length` — convert implicitly to each other only when the pixel ratio is known
+- Unit types (`length`, `duration`, etc.) cannot convert to plain numbers directly; divide by `1px` or multiply by `1px` to perform such conversions
+- The literal `0` can be used for any type that has an associated unit
+- Struct types convert if they have the same property names and compatible types (source may have missing or extra properties, but not both simultaneously)
+- `string.to-float()` converts a string to float (returns `0` if invalid)
+- `float.to-fixed(n)` and `float.to-precision(n)` convert to formatted strings
+
+```slint
+export component Example {
+    // OK: int converts to string
+    property <{a: string, b: int}> prop1: {a: 12, b: 12};
+    // OK: missing 'a' gets default value ("")
+    property <{a: string, b: int}> prop2: { b: 12 };
+    // OK: extra 'c' is discarded
+    property <{a: string, b: int}> prop3: { a: "x", b: 12, c: 42 };
+
+    property <string> s: "42.1";
+    property <float>  f: s.to-float(); // 42.1
+    property <bool>   v: s.is-float(); // true
+    property <int>    i: 45.8;         // 45
+}
+```

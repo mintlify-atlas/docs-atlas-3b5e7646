@@ -1,0 +1,159 @@
+---
+title: "SlintPad"
+description: "SlintPad is the online Slint playground. Write and preview Slint code in the browser, share snippets via URL, and load examples directly from GitHub."
+---
+
+[SlintPad](https://slint.dev/editor) is a browser-based editor and live preview for Slint. It lets you write `.slint` code and see the rendered result instantly, without installing anything locally.
+
+<CardGroup cols={2}>
+  <Card title="Live editing" icon="pen-to-square">
+    Every keystroke updates the preview. No build step or reload needed.
+  </Card>
+  <Card title="Share via URL" icon="link">
+    Encode your snippet into a URL and share it with anyone.
+  </Card>
+  <Card title="Load from GitHub" icon="github">
+    Point SlintPad at any raw `.slint` URL to render it directly.
+  </Card>
+  <Card title="No installation" icon="circle-check">
+    Runs entirely in the browser using a WebAssembly-compiled Slint interpreter.
+  </Card>
+</CardGroup>
+
+## Hosted instances
+
+| Version | URL |
+|---|---|
+| Latest stable release | [https://slint.dev/editor](https://slint.dev/editor) |
+| Nightly (master branch) | [https://slint.dev/snapshots/master/editor](https://slint.dev/snapshots/master/editor) |
+
+## Using SlintPad
+
+Open [https://slint.dev/editor](https://slint.dev/editor) in your browser. The left pane is the code editor and the right pane shows the live preview.
+
+Start typing Slint code and the preview updates on every keystroke.
+
+```slint
+export component HelloWorld inherits Window {
+    width: 400px;
+    height: 200px;
+
+    Text {
+        text: "Hello, Slint!";
+        font-size: 24px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+```
+
+## URL parameters
+
+SlintPad supports several query parameters that let you pre-load code, share snippets, and configure styles.
+
+### Load a file from a URL
+
+Use `?load_url=` to load a `.slint` file from any accessible URL. Relative imports and image paths in the loaded file resolve relative to that URL, so loading from GitHub works with the full source tree.
+
+```
+https://slint.dev/editor?load_url=https://raw.githubusercontent.com/slint-ui/slint/master/demos/printerdemo/ui/printerdemo.slint
+```
+
+To show only the preview without the editor:
+
+```
+https://slint.dev/editor/preview.html?load_url=https://raw.githubusercontent.com/slint-ui/slint/master/demos/printerdemo/ui/printerdemo.slint
+```
+
+### Inline a snippet
+
+Use `?snippet=` followed by URL-encoded Slint code to embed a snippet directly in the URL:
+
+```
+https://slint.dev/editor/?snippet=_+%3A%3D+Text+%7B+text%3A+%22Hello+Slint%22%3B+%7D
+```
+
+### Compressed snippets
+
+Use `?gz=` for a gzip-compressed, base64-encoded version of the snippet. This produces shorter URLs for larger examples.
+
+### Set a style
+
+Use `?style=` to apply a named Slint style:
+
+```
+https://slint.dev/editor/?snippet=_+%3A%3D+Text+%7B+text%3A+%22Hello+Slint%22%3B+%7D&style=fluent-dark
+```
+
+Available styles include `fluent`, `fluent-dark`, `material`, `material-dark`, and `cosmic`.
+
+### Use an external library
+
+Use `?lib=<name>=<url>` to load a `.slint` library from a URL and make it available as a `@library` import:
+
+```
+https://slint.dev/editor/?lib=material=https://raw.githubusercontent.com/slint-ui/material-components/refs/heads/master/material.slint
+```
+
+## Sharing code
+
+To share a snippet, use the **Share** button (if available) or manually construct a URL with `?snippet=` containing your URL-encoded code. Anyone with the link can open it in SlintPad and see the same code and preview.
+
+For larger snippets that exceed URL length limits, use the `?gz=` compressed format.
+
+## Running examples directly
+
+You can render any `.slint` file from the Slint repository by using `?load_url=` with a `raw.githubusercontent.com` URL.
+
+**Printer demo:**
+```
+https://slint.dev/editor?load_url=https://raw.githubusercontent.com/slint-ui/slint/master/demos/printerdemo/ui/printerdemo.slint
+```
+
+The demo loads with all relative imports (other `.slint` files) and image assets resolved from GitHub.
+
+## Limitations compared to local development
+
+<AccordionGroup>
+  <Accordion title="No Rust, C++, JavaScript, or Python backend">
+    SlintPad uses the Slint interpreter compiled to WebAssembly. It only executes the `.slint` markup layer. You cannot write or test backend logic in any host language.
+  </Accordion>
+  <Accordion title="No filesystem access">
+    You cannot import local files. External imports must be loaded via URL using `?load_url=` or `?lib=`.
+  </Accordion>
+  <Accordion title="Performance">
+    The WebAssembly interpreter is suitable for prototyping but does not represent the performance of a natively compiled Slint application.
+  </Accordion>
+  <Accordion title="No debugging tools">
+    There is no integrated debugger or breakpoint support. Error messages from the Slint compiler appear in the preview pane.
+  </Accordion>
+  <Accordion title="Single-file editing">
+    The editor works with a single `.slint` file at a time. Multi-file projects must be loaded from a URL.
+  </Accordion>
+</AccordionGroup>
+
+## Preview-only mode
+
+The `preview.html` endpoint shows only the rendered preview without the editor. This is useful for embedding a preview in documentation or sharing a rendered result:
+
+```
+https://slint.dev/editor/preview.html?load_url=<raw-url-to-slint-file>
+```
+
+## Local development
+
+To run SlintPad locally (for example, to test changes to the tool itself), you need Node.js v20 or later and pnpm:
+
+```bash
+# Install dependencies (once)
+pnpm install
+pnpm build:wasm_interpreter
+pnpm build:wasm_lsp
+
+# Start development server
+pnpm start
+
+# Or build and preview a production build
+pnpm build
+pnpm preview
+```

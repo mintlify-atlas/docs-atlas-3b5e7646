@@ -1,0 +1,545 @@
+---
+title: "Basic Widgets"
+description: "Interactive controls available in std-widgets.slint: Button, CheckBox, Switch, Slider, SpinBox, ComboBox, LineEdit, TextEdit, ProgressIndicator, Spinner, and StandardButton."
+---
+
+Import any of these widgets from `"std-widgets.slint"`:
+
+```slint
+import {
+    Button, CheckBox, Switch, Slider, SpinBox,
+    ComboBox, LineEdit, TextEdit,
+    ProgressIndicator, Spinner, StandardButton
+} from "std-widgets.slint";
+```
+
+<AccordionGroup>
+
+<Accordion title="Button">
+
+A clickable button that displays text, an icon, or both.
+
+```slint
+import { Button, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 100px;
+
+    VerticalBox {
+        label := Text {
+            text: "Button not clicked";
+        }
+        Button {
+            text: "Click Me";
+            clicked => {
+                label.text = "Button clicked";
+            }
+        }
+    }
+}
+```
+
+**Checkable button example:**
+
+```slint
+Button {
+    text: self.checked ? "On" : "Off";
+    checkable: true;
+}
+```
+
+**Button with icon:**
+
+```slint
+Button {
+    text: "Save";
+    icon: @image-url("save.svg");
+    primary: true;
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `text` | `string` | `""` | Label displayed on the button |
+| `icon` | `image` | — | Image displayed inside the button (support depends on style) |
+| `icon-size` | `length` | style default | Size of the icon; button grows to accommodate |
+| `enabled` | `bool` | `true` | When `false`, the button cannot be pressed |
+| `checkable` | `bool` | `false` | Enables the `checked` state |
+| `checked` | `bool` | `false` | Whether the button is currently checked (requires `checkable: true`) |
+| `pressed` | `bool` | `false` | Read-only; `true` while the button is held down |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the button has keyboard focus |
+| `primary` | `bool` | `false` | Display with the accent color |
+| `colorize-icon` | `bool` | `false` | Tint the icon to match the button's text color |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `clicked()` | Invoked when the button is pressed and released |
+
+</Accordion>
+
+<Accordion title="CheckBox">
+
+A labelled checkbox that the user can check or uncheck. Use `CheckBox` when the user selects from multiple independent options. Use `Switch` when the action resembles turning something on or off.
+
+```slint
+import { CheckBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 25px;
+
+    CheckBox {
+        text: "Enable notifications";
+        checked: true;
+        toggled => {
+            debug("Checked: ", self.checked);
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `text` | `string` | `""` | Label displayed next to the checkbox |
+| `checked` | `bool` | `false` | Whether the checkbox is currently checked |
+| `enabled` | `bool` | `true` | When `false`, the checkbox cannot be toggled |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the checkbox has keyboard focus |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `toggled()` | Invoked when the checked state changes |
+
+</Accordion>
+
+<Accordion title="Switch">
+
+An on/off toggle that resembles a physical switch. Use `Switch` for binary settings. Use `CheckBox` for selecting items in a list.
+
+```slint
+import { Switch } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 40px;
+
+    Switch {
+        text: "Dark mode";
+        checked: false;
+        toggled => {
+            debug("Switch is now: ", self.checked);
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `text` | `string` | `""` | Label displayed next to the switch |
+| `checked` | `bool` | `false` | Whether the switch is on |
+| `enabled` | `bool` | `true` | When `false`, the switch cannot be toggled |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the switch has keyboard focus |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `toggled()` | Invoked when the switch state changes |
+
+</Accordion>
+
+<Accordion title="Slider">
+
+A draggable handle for selecting a numeric value within a defined range. The slider can be horizontal or vertical.
+
+```slint
+import { Slider, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 40px;
+
+    VerticalBox {
+        alignment: center;
+
+        Slider {
+            minimum: 0;
+            maximum: 100;
+            value: 42;
+            step: 5;
+            changed(value) => {
+                debug("New value: ", value);
+            }
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `value` | `float` | `0` | The current value |
+| `minimum` | `float` | `0` | The minimum selectable value |
+| `maximum` | `float` | `100` | The maximum selectable value |
+| `step` | `float` | `1` | Increment applied when using arrow keys |
+| `orientation` | `Orientation` | `horizontal` | `horizontal` or `vertical` |
+| `enabled` | `bool` | `true` | When `false`, the slider cannot be interacted with |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the slider has keyboard focus |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `changed(float)` | Invoked whenever the value changes |
+| `released(float)` | Invoked when the user finishes dragging or lifts arrow keys |
+
+</Accordion>
+
+<Accordion title="SpinBox">
+
+A numeric input field with increment and decrement buttons. Values are integers.
+
+```slint
+import { SpinBox, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 50px;
+
+    VerticalBox {
+        alignment: center;
+
+        SpinBox {
+            minimum: 0;
+            maximum: 99;
+            value: 42;
+            step-size: 1;
+            edited(value) => {
+                debug("Edited to: ", value);
+            }
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `value` | `int` | `0` | The current value |
+| `minimum` | `int` | `0` | The minimum value |
+| `maximum` | `int` | `100` | The maximum value |
+| `step-size` | `int` | `1` | The amount added or subtracted per step |
+| `read-only` | `bool` | `false` | When `true`, the user cannot change the value |
+| `horizontal-alignment` | `TextHorizontalAlignment` | `left` | Text alignment inside the input |
+| `enabled` | `bool` | `true` | When `false`, the spinbox cannot be interacted with |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the spinbox has keyboard focus |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `edited(int)` | Invoked when the user changes the value |
+
+</Accordion>
+
+<Accordion title="ComboBox">
+
+A button that, when clicked, opens a popup list for the user to select from. The model is a list of strings.
+
+```slint
+import { ComboBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 50px;
+
+    ComboBox {
+        model: ["Small", "Medium", "Large"];
+        current-index: 1;
+        selected(value) => {
+            debug("Selected: ", value);
+        }
+    }
+}
+```
+
+<Note>
+When you assign a new `model`, the `ComboBox` tries to preserve `current-index`. If the new model is shorter, `current-index` is clamped to the last item.
+</Note>
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `model` | `[string]` | `[]` | The list of options |
+| `current-index` | `int` | `0` | Index of the selected option |
+| `current-value` | `string` | `""` | Text of the selected option |
+| `enabled` | `bool` | `true` | When `false`, the combobox cannot be interacted with |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the combobox has keyboard focus |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `selected(string)` | Invoked when the user selects a value; argument is the selected string |
+
+</Accordion>
+
+<Accordion title="LineEdit">
+
+A single-line text input field. For multi-line text editing, use `TextEdit`.
+
+```slint
+import { LineEdit, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 60px;
+
+    VerticalBox {
+        LineEdit {
+            placeholder-text: "Enter your name";
+            edited(text) => {
+                debug("Text: ", text);
+            }
+            accepted(text) => {
+                debug("Submitted: ", text);
+            }
+        }
+    }
+}
+```
+
+**Password field:**
+
+```slint
+LineEdit {
+    placeholder-text: "Password";
+    input-type: password;
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `text` | `string` | `""` | The current text content |
+| `placeholder-text` | `string` | `""` | Hint text shown when the field is empty |
+| `input-type` | `InputType` | `text` | Input mode; use `password` to obscure characters |
+| `horizontal-alignment` | `TextHorizontalAlignment` | `left` | Text alignment |
+| `font-size` | `length` | — | Font size of the input text |
+| `font-family` | `string` | — | Font family of the input text |
+| `font-italic` | `bool` | `false` | Italic style for the input text |
+| `read-only` | `bool` | `false` | Disables keyboard/mouse editing; programmatic editing still works |
+| `enabled` | `bool` | `true` | When `false`, no text can be entered |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the field has keyboard focus |
+
+### Functions
+
+| Function | Description |
+|----------|-------------|
+| `focus()` | Give keyboard focus to this field |
+| `clear-focus()` | Remove keyboard focus |
+| `select-all()` | Select all text |
+| `clear-selection()` | Deselect all text |
+| `set-selection-offsets(int, int)` | Select text between two UTF-8 byte offsets |
+| `copy()` | Copy selection to clipboard |
+| `cut()` | Cut selection to clipboard |
+| `paste()` | Paste clipboard at cursor |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `edited(string)` | Invoked whenever the user changes the text |
+| `accepted(string)` | Invoked when the user presses Enter |
+| `key-pressed(KeyEvent) -> EventResult` | Called before LineEdit handles a key press |
+| `key-released(KeyEvent) -> EventResult` | Called before LineEdit handles a key release |
+
+</Accordion>
+
+<Accordion title="TextEdit">
+
+A multi-line text editor with scrolling. Similar to `LineEdit` but accepts multiple lines of text.
+
+```slint
+import { TextEdit, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 300px;
+    height: 200px;
+
+    VerticalBox {
+        TextEdit {
+            font-size: 14px;
+            placeholder-text: "Enter your message...";
+            wrap: word-wrap;
+            edited(text) => {
+                debug("Content changed");
+            }
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `text` | `string` | `""` | The text being edited |
+| `placeholder-text` | `string` | `""` | Hint text shown when the editor is empty |
+| `wrap` | `TextWrap` | `word-wrap` | How text wraps at the edge of the widget |
+| `horizontal-alignment` | `TextHorizontalAlignment` | — | Horizontal text alignment |
+| `font-size` | `length` | — | Font size of the input text |
+| `font-family` | `string` | — | Font family of the input text |
+| `font-italic` | `bool` | `false` | Italic style |
+| `read-only` | `bool` | `false` | Disables keyboard/mouse editing |
+| `enabled` | `bool` | `true` | When `false`, no text can be entered |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the editor has keyboard focus |
+| `viewport-width` | `length` | — | Width of the text viewport |
+| `viewport-height` | `length` | — | Height of the text viewport |
+| `viewport-x` | `length` | — | Horizontal scroll offset (usually negative) |
+| `viewport-y` | `length` | — | Vertical scroll offset (usually negative) |
+| `visible-width` | `length` | — | Read-only; visible area width excluding scrollbar |
+| `visible-height` | `length` | — | Read-only; visible area height excluding scrollbar |
+
+### Functions
+
+| Function | Description |
+|----------|-------------|
+| `focus()` | Give keyboard focus to this editor |
+| `clear-focus()` | Remove keyboard focus |
+| `select-all()` | Select all text |
+| `clear-selection()` | Deselect all text |
+| `set-selection-offsets(int, int)` | Select text between two UTF-8 byte offsets |
+| `copy()` | Copy selection to clipboard |
+| `cut()` | Cut selection to clipboard |
+| `paste()` | Paste clipboard at cursor |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `edited(string)` | Invoked when the user changes the text |
+| `key-pressed(KeyEvent) -> EventResult` | Called before TextEdit handles a key press |
+| `key-released(KeyEvent) -> EventResult` | Called before TextEdit handles a key release |
+
+</Accordion>
+
+<Accordion title="ProgressIndicator">
+
+A horizontal bar that communicates the completion of an ongoing operation. Set `indeterminate: true` when the exact progress is unknown.
+
+```slint
+import { ProgressIndicator } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 25px;
+
+    ProgressIndicator {
+        width: 90%;
+        height: parent.height;
+        progress: 0.75;
+    }
+}
+```
+
+**Indeterminate state:**
+
+```slint
+ProgressIndicator {
+    indeterminate: true;
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `progress` | `float` | `0` | Completion ratio between `0.0` and `1.0`; values outside this range are clamped |
+| `indeterminate` | `bool` | `false` | When `true`, shows an animated busy indicator instead of a fixed bar |
+
+</Accordion>
+
+<Accordion title="Spinner">
+
+A circular progress indicator. Provides the same properties as `ProgressIndicator` but uses a circular shape.
+
+```slint
+import { Spinner } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 80px;
+    height: 80px;
+
+    Spinner {
+        progress: 0.5;
+    }
+}
+```
+
+**Indeterminate spinner:**
+
+```slint
+Spinner {
+    indeterminate: true;
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `progress` | `float` | `0` | Completion ratio between `0.0` and `1.0` |
+| `indeterminate` | `bool` | `false` | When `true`, shows a continuously rotating animation |
+
+</Accordion>
+
+<Accordion title="StandardButton">
+
+A button that uses a predefined `kind` to determine its text and icon based on the current style. Useful for consistent dialog actions like OK, Cancel, and Apply.
+
+```slint
+import { StandardButton, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    VerticalBox {
+        StandardButton { kind: ok; }
+        StandardButton { kind: apply; }
+        StandardButton { kind: cancel; }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `kind` | `StandardButtonKind` | `ok` | Predefined button type: `ok`, `cancel`, `apply`, `close`, `reset`, `help`, `yes`, `no`, `abort`, `retry`, or `ignore` |
+| `primary` | `bool` | `false` | Display with the accent color |
+| `enabled` | `bool` | `true` | When `false`, the button cannot be pressed |
+| `pressed` | `bool` | `false` | Read-only; `true` while the button is held down |
+| `has-focus` | `bool` | `false` | Read-only; `true` when the button has keyboard focus |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `clicked()` | Invoked when the button is pressed and released |
+
+</Accordion>
+
+</AccordionGroup>

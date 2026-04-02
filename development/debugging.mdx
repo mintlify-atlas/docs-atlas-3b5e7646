@@ -1,0 +1,110 @@
+---
+title: "Debugging Techniques"
+description: "Tools and techniques built into Slint for debugging UI issues, inspecting property values, analyzing performance, and controlling rendering."
+---
+
+## Printing Property Values
+
+Use the `debug()` function to print property values to `stderr` at runtime. It accepts multiple arguments of different types:
+
+```slint
+TouchArea {
+    moved => {
+        debug("moved");
+        // output: moved
+    }
+
+    pointer-event(event) => {
+        debug(self.mouse-x, self.mouse-y, event);
+        // output: 135(px) 402(px) { button: other, kind: move, ... }
+    }
+}
+```
+
+Non-scalar types (structs, arrays) are printed as JSON.
+
+## Slow-Motion Animations
+
+To inspect animation curves and durations, slow down all animations globally with an environment variable — no code changes needed:
+
+```bash
+SLINT_SLOW_ANIMATIONS=4 ./my-app
+```
+
+The value is the slowdown factor. `4` makes all animations run at quarter speed.
+
+## UI Scaling
+
+Simulate a different device-pixel ratio to check how your UI looks at high-DPI or low-DPI:
+
+```bash
+SLINT_SCALE_FACTOR=2 ./my-app
+```
+
+<Note>
+`SLINT_SCALE_FACTOR` is supported by the FemtoVG and Skia renderers only.
+</Note>
+
+## Frame Rate / Performance
+
+Set `SLINT_DEBUG_PERFORMANCE` to measure and display frame rate:
+
+| Option | Description |
+|--------|-------------|
+| `refresh_lazy` | Measure FPS only when frames are actually rendered |
+| `refresh_full_speed` | Continuously re-render even with no changes |
+| `console` | Print FPS to `stderr` |
+| `overlay` | Show FPS as an overlay on the window |
+
+Combine options with commas:
+
+```bash
+# Display FPS overlay while animating
+SLINT_DEBUG_PERFORMANCE=refresh_lazy,overlay ./my-app
+
+# Find rendering bottlenecks
+SLINT_DEBUG_PERFORMANCE=refresh_full_speed,overlay,console ./my-app
+```
+
+## Selecting the Backend at Runtime
+
+Switch backends without recompiling by setting `SLINT_BACKEND`:
+
+```bash
+SLINT_BACKEND=winit-software ./my-app   # CPU software renderer
+SLINT_BACKEND=winit-femtovg ./my-app    # OpenGL ES renderer
+SLINT_BACKEND=winit-skia ./my-app       # Skia renderer
+```
+
+This is useful when diagnosing renderer-specific issues.
+
+## Using slint-viewer for Rapid Iteration
+
+`slint-viewer` lets you preview `.slint` files instantly, with live reload:
+
+```bash
+cargo install slint-viewer
+slint-viewer --auto-reload ui/main.slint
+```
+
+The `--auto-reload` flag watches the file for changes and reloads automatically — no recompilation required. This is the fastest way to iterate on layout and styling.
+
+## Common Issues
+
+<AccordionGroup>
+  <Accordion title="Property binding not updating">
+    Bindings only re-evaluate when their *dependencies* change. If a binding reads an external value that Slint doesn't track (e.g. a Rust global), it won't update automatically. Use `invoke_from_event_loop` to push changes from host code to UI properties.
+  </Accordion>
+
+  <Accordion title="Layout not sizing correctly">
+    Check that `min-width`, `min-height`, `preferred-width`, and `preferred-height` are set on child elements. Layouts need these hints to allocate space. Use `debug(self.width, self.height)` on suspect elements to print their computed size.
+  </Accordion>
+
+  <Accordion title="Text clipped or truncated">
+    Set `overflow: elide` or `wrap: word-wrap` on `Text` elements in constrained containers. Check that the containing element has enough `height` for multi-line text.
+  </Accordion>
+
+  <Accordion title="Animations not playing">
+    Verify the property being animated is of an animatable type (`length`, `color`, `float`, etc.). Check that the `duration` is non-zero. Use `SLINT_SLOW_ANIMATIONS` to confirm the animation runs but is just very fast.
+  </Accordion>
+</AccordionGroup>

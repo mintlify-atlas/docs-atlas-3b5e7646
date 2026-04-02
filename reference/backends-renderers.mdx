@@ -1,0 +1,146 @@
+---
+title: "Backends and Renderers"
+description: "Understand how Slint separates windowing system integration (backends) from drawing (renderers), and how to select them via Cargo features."
+---
+
+In Slint, **backends** and **renderers** are two distinct, composable layers:
+
+- A **backend** handles interaction with the operating system: window creation, input events, and display management.
+- A **renderer** handles drawing: turning your Slint scene into pixels on screen.
+
+Multiple backends can be compiled into a single Slint binary. At run-time, Slint selects one backend for the lifetime of the application.
+
+## Backend selection
+
+The active backend is chosen in this order:
+
+<Steps>
+  <Step title="Programmatic override">
+    The application calls Slint's platform API to install a custom backend before the event loop starts.
+  </Step>
+  <Step title="Environment variable">
+    The `SLINT_BACKEND` environment variable is read. Set it to `qt`, `winit`, or `linuxkms` to force a specific backend.
+  </Step>
+  <Step title="Automatic probing">
+    Slint tries each compiled-in backend in this priority order: `qt` → `winit` → `linuxkms`.
+  </Step>
+</Steps>
+
+To select both a backend and a renderer together, combine them with a dash:
+
+```bash
+SLINT_BACKEND=winit-software
+SLINT_BACKEND=linuxkms-skia
+```
+
+## Available backends
+
+<CardGroup cols={3}>
+  <Card title="Winit" icon="window" href="/reference/backend-winit">
+    Cross-platform windowing via the `winit` crate. Supports Windows, macOS, Linux (X11 and Wayland), iOS, Android, and WebAssembly. Enabled by default.
+  </Card>
+  <Card title="Qt" icon="q" href="/reference/backend-qt">
+    Uses the Qt library for windowing, rendering, and native widget styling. Provides a native look on Linux, Windows, and macOS. Auto-detected on Linux when Qt is installed.
+  </Card>
+  <Card title="LinuxKMS" icon="microchip" href="/reference/backend-linuxkms">
+    Direct rendering on Linux via KMS/DRM. No display server required. Designed for embedded systems and kiosks. Not enabled by default.
+  </Card>
+</CardGroup>
+
+<Note>
+Android is supported through the `winit` backend when targeting Android via `android-activity`.
+</Note>
+
+## Available renderers
+
+<CardGroup cols={3}>
+  <Card title="FemtoVG" icon="circle-nodes">
+    GPU-accelerated with OpenGL (ES 2.0). Also supports Metal, Vulkan, and Direct3D via wgpu. Highly portable. Available in the Winit and LinuxKMS backends.
+  </Card>
+  <Card title="Skia" icon="paintbrush">
+    Full-featured GPU acceleration with OpenGL, Metal, Vulkan, and Direct3D. Larger binary size. Available in the Winit and LinuxKMS backends.
+  </Card>
+  <Card title="Software" icon="cpu">
+    CPU-only rendering. No GPU required. Highly portable and suitable for microcontrollers. Supports partial and line-by-line rendering. Available in Winit, LinuxKMS, and `no_std` environments.
+  </Card>
+</CardGroup>
+
+The **Qt renderer** is a special case: it is only available when using the Qt backend and renders via QPainter (software, no GPU acceleration).
+
+## Cargo feature flags
+
+Add these features to the `slint` dependency in your `Cargo.toml` to control which backends and renderers are compiled in.
+
+### Backend features
+
+| Feature | Description | Default |
+|---|---|---|
+| `backend-winit` | Winit backend with both X11 and Wayland support on Linux | Yes |
+| `backend-winit-x11` | Winit backend with X11 only | No |
+| `backend-winit-wayland` | Winit backend with Wayland only | No |
+| `backend-qt` | Qt backend (auto-disabled if Qt is not found at build time) | On Linux when Qt is detected |
+| `backend-linuxkms` | LinuxKMS backend (requires libseat) | No |
+| `backend-linuxkms-noseat` | LinuxKMS backend without libseat (requires root or privileged user) | No |
+
+### Renderer features
+
+| Feature | Description | Default |
+|---|---|---|
+| `renderer-femtovg` | FemtoVG renderer via OpenGL | No |
+| `renderer-femtovg-wgpu` | FemtoVG renderer via wgpu (Metal, Vulkan, Direct3D) | No |
+| `renderer-skia` | Skia renderer (auto-selects best graphics API) | No |
+| `renderer-skia-opengl` | Skia renderer forced to OpenGL | No |
+| `renderer-skia-vulkan` | Skia renderer forced to Vulkan | No |
+| `renderer-software` | CPU software renderer | No |
+
+### Example configuration
+
+```toml
+[dependencies]
+slint = { version = "1", features = [
+    "backend-winit",
+    "renderer-skia",
+] }
+```
+
+To use the LinuxKMS backend with the software renderer:
+
+```toml
+[dependencies]
+slint = { version = "1", features = [
+    "backend-linuxkms",
+    "renderer-software",
+] }
+```
+
+## Default renderer selection
+
+When no renderer is explicitly requested via `SLINT_BACKEND`, the backend picks one automatically at runtime using this fallback chain:
+
+1. **Skia** — if compiled in
+2. **FemtoVG** — if compiled in and Skia fails to initialize
+3. **Software** — always available as a last resort
+
+## Platform compatibility matrix
+
+| Platform | Winit | Qt | LinuxKMS |
+|---|---|---|---|
+| Windows | Yes | Yes | No |
+| macOS | Yes | Yes | No |
+| Linux (X11) | Yes | Yes | No |
+| Linux (Wayland) | Yes | Yes | No |
+| Linux (KMS/DRM) | No | Yes (via KMS driver) | Yes |
+| iOS | Yes (Skia only) | No | No |
+| Android | Yes | No | No |
+| WebAssembly | Yes | No | No |
+| Embedded / no display server | No | No | Yes |
+
+### Renderer compatibility by backend
+
+| Renderer | Winit | Qt | LinuxKMS |
+|---|---|---|---|
+| FemtoVG (OpenGL) | Yes | No | Yes |
+| FemtoVG (wgpu) | Yes | No | Yes |
+| Skia | Yes | No | Yes |
+| Software | Yes | No | Yes |
+| Qt (QPainter) | No | Yes | No |

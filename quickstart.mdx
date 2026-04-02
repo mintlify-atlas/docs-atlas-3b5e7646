@@ -1,80 +1,282 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get a Slint project running in minutes. Choose your language: Rust, C++, Node.js, or Python."
 ---
 
-## Get started in three steps
+This page walks you through creating a minimal Slint application that shows a "Hello World" window. Choose the tab for your preferred language.
 
-Get your documentation site running locally and make your first customization.
+<Tabs>
+  <Tab title="Rust">
+    <Steps>
+      <Step title="Create a new project">
+        The fastest way to start is the official Rust template. Download and extract the [ZIP archive](https://github.com/slint-ui/slint-rust-template/archive/refs/heads/main.zip), then rename the directory:
 
-### Step 1: Set up your local environment
+        ```bash
+        mv slint-rust-template-main my-app
+        cd my-app
+        ```
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+        Or create a fresh Cargo project and add the dependency manually:
 
-### Step 2: Deploy your changes
+        ```bash
+        cargo new my-app
+        cd my-app
+        cargo add slint
+        cargo add --build slint-build
+        ```
+      </Step>
+      <Step title="Add a build script">
+        Create `build.rs` in the project root to compile `.slint` files ahead of time:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+        ```rust
+        fn main() {
+            slint_build::compile("ui/app-window.slint").unwrap();
+        }
+        ```
+      </Step>
+      <Step title="Write the UI file">
+        Create `ui/app-window.slint`:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+        ```slint
+        // ui/app-window.slint
+        export component MainWindow inherits Window {
+            Text {
+                text: "hello world";
+                color: green;
+            }
+        }
+        ```
+      </Step>
+      <Step title="Write main.rs">
+        Replace the contents of `src/main.rs`:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+        ```rust
+        slint::include_modules!();
 
-### Step 3: Go live
+        fn main() -> Result<(), slint::PlatformError> {
+            let main_window = MainWindow::new()?;
+            main_window.run()
+        }
+        ```
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+        The `include_modules!` macro brings in the generated Rust bindings produced by the build script.
+      </Step>
+      <Step title="Run the application">
+        ```bash
+        cargo run
+        ```
+
+        A window opens displaying "hello world" in green.
+      </Step>
+    </Steps>
+
+    <Tip>
+      Use [rust-analyzer](https://rust-analyzer.github.io) together with the [Slint VS Code extension](https://marketplace.visualstudio.com/items?itemName=Slint.slint) for live preview and auto-complete inside `.slint` files.
+    </Tip>
+  </Tab>
+
+  <Tab title="C++">
+    <Steps>
+      <Step title="Prerequisites">
+        You need a C++ 20 compiler and [CMake](https://cmake.org/download/) 3.21 or newer.
+
+        Download and extract the [C++ template ZIP](https://github.com/slint-ui/slint-cpp-template/archive/refs/heads/main.zip), then rename the directory:
+
+        ```bash
+        mv slint-cpp-template-main my-app
+        cd my-app
+        ```
+      </Step>
+      <Step title="Configure CMakeLists.txt">
+        The template's `CMakeLists.txt` fetches Slint via `FetchContent` and registers `.slint` sources with `slint_target_sources`. The key lines look like this:
+
+        ```cmake
+        add_executable(my_application src/main.cpp)
+        slint_target_sources(my_application ui/app-window.slint)
+        target_link_libraries(my_application PRIVATE Slint::Slint)
+        ```
+
+        `slint_target_sources` compiles `app-window.slint` and generates a C++ header automatically.
+      </Step>
+      <Step title="Write the UI file">
+        Replace the contents of `ui/app-window.slint`:
+
+        ```slint
+        // ui/app-window.slint
+        export component MainWindow inherits Window {
+            Text {
+                text: "hello world";
+                color: green;
+            }
+        }
+        ```
+      </Step>
+      <Step title="Write main.cpp">
+        Replace the contents of `src/main.cpp`:
+
+        ```cpp
+        // src/main.cpp
+        #include "app-window.h" // generated header from ui/app-window.slint
+
+        int main(int argc, char **argv)
+        {
+            auto main_window = MainWindow::create();
+            main_window->run();
+        }
+        ```
+      </Step>
+      <Step title="Build and run">
+        ```bash
+        cmake -B build
+        cmake --build build
+        ./build/my_application
+        ```
+
+        On Windows:
+
+        ```bash
+        cmake -B build
+        cmake --build build
+        build\my_application.exe
+        ```
+
+        A window opens displaying "hello world" in green.
+
+        <Note>
+          The first build fetches and compiles the Slint runtime via `FetchContent`. This takes a few minutes. Subsequent builds are fast.
+        </Note>
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Node.js">
+    <Steps>
+      <Step title="Create a project and install slint-ui">
+        Download and extract the [Node.js template ZIP](https://github.com/slint-ui/slint-nodejs-template/archive/refs/heads/main.zip):
+
+        ```bash
+        mv slint-nodejs-template-main my-app
+        cd my-app
+        npm install
+        ```
+
+        Or start from scratch:
+
+        ```bash
+        mkdir my-app && cd my-app
+        npm init -y
+        npm install slint-ui
+        ```
+      </Step>
+      <Step title="Write the UI file">
+        Create `ui/app-window.slint`:
+
+        ```slint
+        // ui/app-window.slint
+        export component MainWindow inherits Window {
+            Text {
+                text: "hello world";
+                color: green;
+            }
+        }
+        ```
+      </Step>
+      <Step title="Write main.js">
+        Create `src/main.js`:
+
+        ```javascript
+        // src/main.js
+        import * as slint from "slint-ui";
+
+        const ui = slint.loadFile(new URL("./ui/app-window.slint", import.meta.url));
+        const mainWindow = new ui.MainWindow();
+        await mainWindow.run();
+        ```
+
+        `loadFile` resolves paths relative to the current working directory. Use `import.meta.url` to resolve paths relative to the script file instead.
+      </Step>
+      <Step title="Run the application">
+        ```bash
+        npm start
+        ```
+
+        A window opens displaying "hello world" in green.
+      </Step>
+    </Steps>
+
+    <Note>
+      The Node.js binding is currently in beta. The API is stable but minor changes may occur between minor releases.
+    </Note>
+  </Tab>
+
+  <Tab title="Python">
+    <Steps>
+      <Step title="Install slint">
+        Download and extract the [Python template ZIP](https://github.com/slint-ui/slint-python-template/archive/refs/heads/main.zip):
+
+        ```bash
+        mv slint-python-template-main my-app
+        cd my-app
+        uv sync
+        ```
+
+        Or install directly with pip:
+
+        ```bash
+        pip install slint
+        ```
+      </Step>
+      <Step title="Write the UI file">
+        Create `app-window.slint`:
+
+        ```slint
+        // app-window.slint
+        export component MainWindow inherits Window {
+            Text {
+                text: "hello world";
+                color: green;
+            }
+        }
+        ```
+      </Step>
+      <Step title="Write main.py">
+        Create `main.py`:
+
+        ```python
+        import slint
+
+        class MainWindow(slint.loader.app_window.MainWindow):
+            pass
+
+        main_window = MainWindow()
+        main_window.show()
+        main_window.run()
+        ```
+
+        `slint.loader` dynamically loads `.slint` files as Python modules. Each exported component becomes a class you can subclass to attach callbacks and properties.
+      </Step>
+      <Step title="Run the application">
+        ```bash
+        uv run main.py
+        ```
+
+        A window opens displaying "hello world" in green.
+      </Step>
+    </Steps>
+
+    <Note>
+      The Python binding is currently in beta. The API is stable but minor changes may occur between minor releases.
+    </Note>
+  </Tab>
+</Tabs>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Memory Game Tutorial" icon="gamepad-2" href="/tutorial">
+    Build a complete memory card game step by step, from a single tile to full game logic.
+  </Card>
+  <Card title="Language reference" icon="book" href="/reference/overview">
+    Learn the full Slint markup language: properties, bindings, animations, layouts, and more.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

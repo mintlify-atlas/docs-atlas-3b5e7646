@@ -1,0 +1,295 @@
+---
+title: "Mobile"
+description: "Build Slint applications for Android and iOS using Rust, with touch input, safe area handling, and virtual keyboard support."
+---
+
+<Note>
+  Mobile support in Slint is currently Rust-only. C++, Python, and JavaScript bindings are not available for Android or iOS targets.
+</Note>
+
+Slint applications for mobile use the same APIs as desktop apps, but mobile platforms require attention to a few platform-specific constraints: small screens, no hardware keyboard by default, touch-first input, and system-level UI overlays (notch, navigation bars, status bars).
+
+## Android
+
+Slint uses the [android-activity crate](https://github.com/rust-mobile/android-activity) to interface with the Android operating system. It is re-exported as `slint::android::android_activity`.
+
+### Project setup
+
+<Steps>
+  <Step title="Configure Cargo.toml">
+
+Your crate must be a `cdylib`. Add the Android backend feature:
+
+```toml
+[lib]
+crate_type = ["cdylib"]
+
+[dependencies]
+slint = { version = "1", features = ["backend-android-activity-06"] }
+```
+
+This feature compiles safely on any target OS and can be enabled unconditionally.
+
+  </Step>
+  <Step title="Add the android_main entry point">
+
+In your `lib.rs`, add the Android entry function:
+
+```rust
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+fn android_main(app: slint::android::AndroidApp) {
+    slint::android::init(app).unwrap();
+
+    let main_window = MainWindow::new().unwrap();
+    main_window.run().unwrap();
+}
+```
+
+To receive Android lifecycle events, replace `slint::android::init` with `slint::android::init_with_event_listener`.
+
+  </Step>
+</Steps>
+
+### Android development environment
+
+Install [Android Studio](https://developer.android.com/studio) to get the Android SDK, `adb`, and the Virtual Device Manager. Add the `platform-tools` directory to your `PATH` so `adb` is available on the command line.
+
+List connected devices and emulators:
+
+```bash
+adb devices
+```
+
+Connect to a physical device over the network (device must have developer mode enabled):
+
+```bash
+adb connect <host-ip>
+```
+
+### Virtual device setup
+
+Use Android Studio's Virtual Device Manager to create emulators. Recommended approach:
+
+- Create one device at the minimum API level your app supports.
+- Create one device at the latest Android release.
+
+<Note>
+  Virtual device templates often default to a hardware keyboard, which prevents the virtual keyboard from appearing. To disable the hardware keyboard, open the device's `config.ini` (via "Show on disk" in the device manager) and change `hw.keyboard=yes` to `hw.keyboard=no`.
+</Note>
+
+### Building and running
+
+Use [xbuild](https://github.com/rust-mobile/xbuild) to build, upload, and run Android apps. Install the git version (the published 0.2.0 release has known bugs):
+
+```bash
+cargo install --git https://github.com/rust-mobile/xbuild.git
+```
+
+List connected devices:
+
+```bash
+x devices
+```
+
+Build and run on a device:
+
+```bash
+x run --device <id>
+```
+
+The device ID (e.g. `adb:emulator-5554`) is shown in the leftmost column of `x devices`.
+
+If `x run` fails, run `x doctor` to verify all required tools are present.
+
+### Distributing Android apps
+
+Build a release APK:
+
+```bash
+x build --platform android --arch arm64 --format apk --release
+```
+
+The APK is placed in `target/x/release/android/<name>.apk`.
+
+See `x build --help` for other output formats (AAB, etc.).
+
+---
+
+## iOS
+
+A Rust Slint application can be cross-compiled to iOS and run on iPhones, iPads, and their simulators. This uses the Winit backend and the Skia renderer.
+
+### Prerequisites
+
+- A Mac running macOS.
+- An up-to-date [Xcode](https://developer.apple.com/xcode/) installation.
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) for generating the Xcode project.
+- Rust iOS toolchains:
+
+```bash
+rustup target add aarch64-apple-ios
+rustup target add aarch64-apple-ios-sim
+```
+
+### Adding iOS support to an existing Rust app
+
+<Steps>
+  <Step title="Verify the iOS build">
+
+```bash
+cargo build --target=aarch64-apple-ios
+```
+
+  </Step>
+  <Step title="Create project.yml">
+
+Create a `project.yml` file describing the Xcode project. The build step delegates to a cargo shell script:
+
+```yaml
+name: My App
+options:
+  bundleIdPrefix: com.company
+settings:
+  ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  MyApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "12.0"
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen:
+          - ImageRespectSafeAreaInsets: false
+    sources: []
+    postCompileScripts:
+      - script: |
+          ./build_for_ios_with_cargo.bash my-app-binary
+        outputFileLists:
+          $TARGET_BUILD_DIR/$EXECUTABLE_PATH
+```
+
+Replace `my-app-binary` with the name of your cargo binary.
+
+  </Step>
+  <Step title="Create the build script">
+
+Create `build_for_ios_with_cargo.bash` and make it executable. This script is invoked by Xcode and calls `cargo` for the appropriate target. Refer to the [Slint Rust template](https://github.com/slint-ui/slint-rust-template) for the full script content.
+
+```bash
+chmod +x build_for_ios_with_cargo.bash
+```
+
+  </Step>
+  <Step title="Generate and open the Xcode project">
+
+```bash
+xcodegen
+```
+
+Open `My App.xcodeproj` in Xcode to build, deploy, and debug on a device or simulator.
+
+  </Step>
+</Steps>
+
+---
+
+## Touch input and gesture handling
+
+Mobile platforms are touch-first. Key differences from desktop:
+
+### Pan-to-scroll
+
+By default, `ScrollView` only scrolls via scrollbar drag or mouse wheel. For touch interfaces, enable pan-to-scroll:
+
+```slint
+import { ScrollView } from "std-widgets.slint";
+
+export component MyComponent {
+    ScrollView {
+        mouse-drag-pan-enabled: true;
+        // Your content here
+    }
+}
+```
+
+<Note>
+  `mouse-drag-pan-enabled` also activates panning when a mouse is used. This behavior will be made configurable in a future release.
+</Note>
+
+### Touch target sizing
+
+Touch input is less precise than mouse input. Keep interactive areas large and well-spaced. Refer to [Apple's Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and [Google's Design for Android](https://developer.android.com/design/ui) for platform-specific recommendations.
+
+---
+
+## Screen density and safe area
+
+### Safe area
+
+Mobile devices overlay system UI (status bar, navigation buttons, camera notch) on top of the app. Slint exposes the safe area — the rectangular region where users can reliably interact — via `Window.safe-area-insets`.
+
+To visualize the safe area for debugging:
+
+```slint
+export component MainWindow inherits Window {
+    Rectangle {
+        background: yellow;
+        x: root.safe-area-insets.left;
+        y: root.safe-area-insets.top;
+        width: root.width - root.safe-area-insets.right - root.safe-area-insets.left;
+        height: root.height - root.safe-area-insets.bottom - root.safe-area-insets.top;
+    }
+}
+```
+
+The safe area insets can change at runtime (for example, when Android navigation buttons appear or disappear).
+
+### Virtual keyboard
+
+Slint automatically requests and dismisses the virtual keyboard when a text input element gains or loses focus. The keyboard's position and size are exposed on the `Window` element:
+
+- `Window.virtual-keyboard-position`
+- `Window.virtual-keyboard-size`
+
+The virtual keyboard reduces the available screen area. To keep a text field visible when the keyboard is shown, place it inside a `ScrollView`:
+
+```slint
+import { LineEdit, ScrollView } from "std-widgets.slint";
+
+export component MyView {
+    ScrollView {
+        mouse-drag-pan-enabled: true;
+
+        VerticalLayout {
+            label := Text {
+                text: "Text input";
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+
+            LineEdit {
+                placeholder-text: "Write your text";
+                accessible-label: label.text;
+            }
+        }
+    }
+}
+```
+
+When the keyboard appears, Slint searches up the parent chain for a `Flickable` or `ScrollView` and scrolls it to keep the focused element visible. The extra scroll distance is automatically removed when the keyboard is dismissed.
+
+<Note>
+  Android and iOS define the virtual keyboard overlay differently (inset vs. rectangle). Slint normalizes these to the same behavior. Edge cases with non-standard custom keyboards may not be handled correctly.
+</Note>
+
+---
+
+## Cargo features for mobile builds
+
+| Feature | Description |
+|---------|-------------|
+| `backend-android-activity-06` | Android backend via android-activity 0.6 |
+| `renderer-skia` | Skia renderer (required for iOS; recommended for Android) |
+| `renderer-femtovg` | FemtoVG renderer (alternative for Android) |

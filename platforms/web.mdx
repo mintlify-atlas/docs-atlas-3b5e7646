@@ -1,0 +1,171 @@
+---
+title: "Web / WebAssembly"
+description: "Cross-compile Slint Rust applications to WebAssembly and run them in the browser using a canvas-based renderer."
+---
+
+<Warning>
+  Only Rust supports building Slint applications for WebAssembly. C++, Python, and JavaScript bindings are not available for Wasm targets.
+</Warning>
+
+Slint applications written in Rust can be cross-compiled to [WebAssembly](https://webassembly.org/) (Wasm) and run in the browser. Slint renders the UI into an HTML `<canvas>` element using [WebGL](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API), without using the DOM or CSS.
+
+<Note>
+  Wasm builds use the Winit backend with the FemtoVG renderer.
+</Note>
+
+## Limitations
+
+Because Slint renders to a canvas rather than using native browser elements, there are trade-offs to be aware of:
+
+- Text is rendered directly by Slint, not by the browser's text engine.
+- Accessibility features such as screen readers are not available.
+- The UI does not behave like a typical web application (no standard HTML elements, no browser scroll, etc.).
+
+### When Wasm builds are a good fit
+
+- Demos and examples that run in the browser without installation.
+- Applications where the web is a secondary platform, but a consistent native-style UI is needed.
+- Internal tools or dashboards where rendering consistency matters more than web integration.
+
+### When to prefer native builds
+
+For general-purpose web applications that need accessibility, SEO, and deep browser integration, building a native app is a better choice than a Wasm build.
+
+---
+
+## Building for WebAssembly
+
+<Steps>
+  <Step title="Configure your Cargo.toml">
+
+Set the crate type to `cdylib` and add `wasm-bindgen` as a dependency for wasm targets:
+
+```toml
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen = { version = "0.2" }
+```
+
+  </Step>
+  <Step title="Mark the entry point">
+
+In your `lib.rs`, use the `wasm_bindgen(start)` attribute to mark the application entry point. The rest of your Slint code is unchanged:
+
+```rust
+#[cfg(target_family = "wasm")]
+use wasm_bindgen::prelude::*;
+
+slint::include_modules!();
+
+#[cfg_attr(target_family = "wasm", wasm_bindgen(start))]
+pub fn main() {
+    let main_window = MainWindow::new().unwrap();
+    main_window.run().unwrap();
+}
+```
+
+  </Step>
+  <Step title="Install wasm-pack">
+
+[wasm-pack](https://rustwasm.github.io/wasm-pack/) builds and packages your Rust Wasm crate:
+
+```bash
+cargo install wasm-pack
+```
+
+  </Step>
+  <Step title="Build the Wasm package">
+
+```bash
+wasm-pack build --release --target web
+```
+
+This produces a `pkg/` directory containing `.wasm` and `.js` files, including a JavaScript module named after your crate.
+
+  </Step>
+  <Step title="Create an HTML page">
+
+Slint expects a `<canvas>` element with `id="canvas"`. Import the generated JavaScript module and call `init()`:
+
+```html
+<!DOCTYPE html>
+<html>
+  <body>
+    <canvas id="canvas"></canvas>
+    <script type="module">
+      import init from "./pkg/YOUR_APPLICATION.js";
+      init();
+    </script>
+  </body>
+</html>
+```
+
+Replace `YOUR_APPLICATION` with your crate name.
+
+  </Step>
+  <Step title="Serve the files">
+
+Most browsers only load `.wasm` files from a trusted context (HTTP or HTTPS, not the local filesystem). During development, use a local web server:
+
+```bash
+# Python's built-in server
+python3 -m http.server
+
+# Or use a dedicated tool
+npx serve .
+```
+
+Open `http://localhost:8000` in your browser.
+
+  </Step>
+</Steps>
+
+## Alternatively: cargo build with wasm-bindgen-cli
+
+You can also build directly with `cargo` and process the output with `wasm-bindgen-cli`:
+
+```bash
+cargo build --target wasm32-unknown-unknown --release
+
+wasm-bindgen \
+  --out-dir pkg \
+  --target web \
+  target/wasm32-unknown-unknown/release/your_app.wasm
+```
+
+This gives you more control over the build process at the cost of more manual steps.
+
+## JavaScript interop
+
+You can call Rust functions from JavaScript and vice versa using `wasm-bindgen`. Slint's public API (callbacks, properties) is accessed from Rust as usual; `wasm-bindgen` bridges Rust types to JavaScript:
+
+```rust
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub fn set_counter(value: i32) {
+    // Access Slint component API here
+}
+```
+
+See the [wasm-bindgen guide](https://rustwasm.github.io/wasm-bindgen/) for a full reference on calling between Rust and JavaScript.
+
+## SlintPad — live Slint in the browser
+
+[SlintPad](https://slintpad.com) is a web-based Slint editor and playground that runs entirely in the browser as a Wasm application. It demonstrates a real-world Slint Wasm deployment and uses the `wasm-interpreter` API to compile and render `.slint` files dynamically without a server.
+
+You can use SlintPad to prototype UI designs before integrating them into your Rust project.
+
+## Summary of limitations vs. native builds
+
+| Feature | Native | Wasm |
+|---------|--------|------|
+| Accessibility / screen readers | Yes (platform-dependent) | No |
+| Text rendering quality | OS text engine | Slint software renderer |
+| File system access | Full | Browser sandbox only |
+| Multiple windows | Yes | No (single canvas) |
+| Custom fonts | Yes | Yes (bundled only) |
+| System tray / notifications | Yes | No |
+| Performance | Native | Near-native for most UIs |

@@ -1,0 +1,103 @@
+---
+title: "Qt Backend"
+description: "The Qt-based Slint backend for native look-and-feel on Linux, Windows, and macOS. Uses Qt for windowing, rendering, and native widget styling."
+---
+
+The Qt backend uses the [Qt](https://www.qt.io) library to integrate with the windowing system, render the UI, and apply native widget styling through QStyle. It is the preferred backend on Linux when Qt is installed, because it provides a look and feel that matches the host desktop environment.
+
+## Supported platforms
+
+<CardGroup cols={3}>
+  <Card title="Linux (X11)" icon="linux">
+    Full native widget styling. Qt is auto-detected and the backend is enabled when found.
+  </Card>
+  <Card title="Linux (Wayland)" icon="linux">
+    Supported through Qt's Wayland integration.
+  </Card>
+  <Card title="Linux (KMS/DRM)" icon="microchip">
+    Supported via direct full-screen rendering using proprietary or KMS drivers.
+  </Card>
+  <Card title="Windows" icon="windows">
+    Supported. Requires a Qt installation.
+  </Card>
+  <Card title="macOS" icon="apple">
+    Supported. Requires a Qt installation.
+  </Card>
+</CardGroup>
+
+## Renderer
+
+The Qt backend uses **Qt's QPainter** for all rendering. This is a software renderer — it does not use GPU hardware acceleration, but it runs on any graphics driver and requires no OpenGL or Vulkan support.
+
+<Info>
+Because the Qt backend renders with QPainter, it does not support the `renderer-femtovg`, `renderer-skia`, or `renderer-software` Cargo features. The renderer is always QPainter.
+</Info>
+
+## Enabling the Qt backend
+
+The Qt backend is enabled automatically on Linux when Qt is detected at build time. On other platforms, or to be explicit, add the feature to your `Cargo.toml`:
+
+```toml
+[dependencies]
+slint = { version = "1", features = ["backend-qt"] }
+```
+
+If Qt is not found during compilation, the `enable` internal feature is omitted and the crate builds as a no-op stub. Slint then falls back to the [Winit backend](/reference/backend-winit).
+
+## Qt installation requirements
+
+The build system uses the [`qttypes`](https://docs.rs/qttypes/latest/qttypes/) crate to locate Qt. It searches standard system paths automatically. If Qt is installed in a non-standard location, set environment variables to point to it:
+
+```bash
+# Point to a custom Qt installation
+export QMAKE=/path/to/qt/bin/qmake
+```
+
+Refer to the [qttypes documentation](https://docs.rs/qttypes/latest/qttypes/#finding-qt) for the full list of accepted environment variables.
+
+<Warning>
+Qt 5.15 or Qt 6.x is required. Earlier Qt versions are not supported.
+</Warning>
+
+## Qt-specific features
+
+### Native widget styling
+
+The Qt backend renders Slint's built-in widget types (`Button`, `CheckBox`, `Slider`, `LineEdit`, etc.) through QStyle, giving them the appearance of native controls for the active desktop theme (Breeze, Fusion, Windows 11, macOS Aqua, etc.).
+
+### Native file dialogs
+
+When running with the Qt backend, `slint::invoke_from_event_loop` and the built-in `FileDialog` type use Qt's `QFileDialog`, matching the host desktop's native file-picker UI.
+
+### System fonts
+
+The Qt backend resolves fonts through Qt's font database, which integrates with the system font configuration. This means font substitution and font fallback behave identically to other Qt applications on the same system.
+
+## Configuration options
+
+| Environment variable | Accepted values | Description |
+|---|---|---|
+| `SLINT_BACKEND` | `qt` | Forces the Qt backend to be selected. |
+| `SLINT_FULLSCREEN` | any value | When set, every window opens in fullscreen mode. |
+
+## Selecting the Qt backend at runtime
+
+```bash
+SLINT_BACKEND=qt ./my-app
+```
+
+If Qt is compiled in but another backend was selected via `SLINT_BACKEND`, the Qt backend is ignored.
+
+## Fallback behaviour
+
+If Qt is not installed on the target machine at run-time, or if `i-slint-backend-qt` was compiled without the `enable` feature, Slint falls back to the next available backend in the probing order (`winit`, then `linuxkms`).
+
+<Note>
+The Qt backend is detected and enabled at **compile time**. If your build machine has Qt installed but your deployment target does not, the binary will fail to load Qt's shared libraries. Make sure Qt is available on the deployment target, or build without the `backend-qt` feature.
+</Note>
+
+## Limitations
+
+- Software rendering only (QPainter); no GPU acceleration.
+- Not available on iOS, Android, or WebAssembly.
+- `renderer-femtovg`, `renderer-skia`, and `renderer-software` features have no effect when the Qt backend is active.

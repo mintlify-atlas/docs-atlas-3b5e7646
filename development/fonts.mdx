@@ -1,0 +1,88 @@
+---
+title: "Fonts"
+description: "Load system fonts or custom TrueType/OpenType fonts in Slint, configure font properties, and embed fonts for distribution."
+---
+
+Elements such as `Text` and `TextInput` render text and let you customize font appearance through `font-*` properties. System fonts are picked up automatically; custom fonts can be loaded from files.
+
+## Font Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `font-family` | `string` | Font family name, e.g. `"Noto Sans"` |
+| `font-size` | `length` | Font size, e.g. `16px` or `1.2rem` |
+| `font-weight` | `int` | Font weight: 100 (thin) – 900 (black), 400 = regular, 700 = bold |
+| `font-italic` | `bool` | Whether to use italic style |
+| `letter-spacing` | `length` | Extra spacing between characters |
+
+You can also set defaults for all text in a `Window` using the `default-font-*` properties:
+
+```slint
+export component App inherits Window {
+    default-font-family: "Inter";
+    default-font-size: 14px;
+    default-font-weight: 400;
+
+    Text {
+        text: "Uses the window defaults";
+    }
+    Text {
+        text: "Overrides locally";
+        font-size: 24px;
+        font-weight: 700;
+    }
+}
+```
+
+## Loading Custom Fonts
+
+Import a TrueType (`.ttf`), TrueType Collection (`.ttc`), or OpenType (`.otf`) font file with an `import` statement at the top of your `.slint` file:
+
+```slint
+import "./fonts/NotoSans-Regular.ttf";
+import "./fonts/NotoSans-Bold.ttf";
+
+export component Example inherits Window {
+    default-font-family: "Noto Sans";
+
+    Text {
+        text: "Regular text";
+    }
+    Text {
+        text: "Bold text";
+        font-weight: 700;
+    }
+}
+```
+
+The font is compiled into the application binary, so it is available even when distributing without separate font files.
+
+<Note>
+The font family name used in `font-family` must match the internal name embedded in the font file, not the filename. Most font files embed the family name (e.g. `"Noto Sans"`, not `"NotoSans-Regular"`).
+</Note>
+
+## Rendering on Embedded Targets
+
+The software renderer supports bitmap fonts for very constrained systems. For MCU targets without font rendering capabilities, you may need to pre-render glyphs or use a font that the renderer supports directly.
+
+The FemtoVG and Skia renderers both support TrueType and OpenType fonts and perform glyph rasterization at runtime.
+
+## Icon Fonts
+
+Load an icon font and reference glyphs by their Unicode code point:
+
+```slint
+import "./fonts/material-icons.ttf";
+
+export component IconButton {
+    Text {
+        font-family: "Material Icons";
+        font-size: 24px;
+        text: "\u{e88a}"; // home icon code point
+    }
+}
+```
+
+<Tip>
+For icon fonts, set `font-size` and ensure `color` is set — icon fonts render as text and inherit the text color.
+</Tip>

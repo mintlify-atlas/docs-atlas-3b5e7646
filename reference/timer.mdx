@@ -1,0 +1,158 @@
+---
+title: "Timer"
+description: "The Slint Timer pseudo-element: interval, running property, triggered callback, and start/stop/restart functions. Includes repeating and one-shot timer patterns."
+---
+
+`Timer` is a pseudo-element that schedules a callback at a regular interval. It has no visual representation and does not participate in layouts — it cannot have children or be used as a base for inheritance.
+
+<Note>
+Because `Timer` is not a visual element, it does not have common properties such as `x`, `y`, `width`, `height`, or `opacity`.
+</Note>
+
+## Basic usage
+
+```slint
+import { Button } from "std-widgets.slint";
+export component Example inherits Window {
+    property <int> value: 10;
+
+    timer := Timer {
+        interval: 1s;
+        running: true;
+        triggered() => {
+            value -= 1;
+            if (value == 0) {
+                self.running = false;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        Text { text: value; }
+        Button {
+            text: "Reset";
+            clicked() => { value = 10; timer.running = true; }
+        }
+    }
+}
+```
+
+## Properties
+
+<AccordionGroup>
+  <Accordion title="interval — duration (required)">
+    The time between timer ticks. This property is mandatory.
+
+    ```slint
+    Timer {
+        interval: 250ms;
+        triggered() => { debug("tick"); }
+    }
+    ```
+
+    When changed while the timer is running, the timer restarts with the new interval.
+  </Accordion>
+
+  <Accordion title="running — bool, default: true">
+    Controls whether the timer is active. Set to `false` to pause it; `true` to run it.
+
+    ```slint
+    Timer {
+        interval: 1s;
+        running: false; // paused initially
+        triggered() => { debug("tick"); }
+    }
+    ```
+
+    <Warning>
+    The default value is `true`, meaning timers run immediately unless you explicitly set `running: false`. A constantly running timer will keep the CPU active and consume power.
+    </Warning>
+
+    Can be bound to an expression:
+
+    ```slint
+    property <bool> app-active: true;
+
+    Timer {
+        interval: 500ms;
+        running: app-active; // pauses when app-active is false
+        triggered() => { debug("polling"); }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Callbacks
+
+### triggered()
+
+Invoked every time the timer fires (every `interval`). Contains the logic to run on each tick.
+
+```slint
+property <int> count: 0;
+Timer {
+    interval: 8s;
+    triggered() => {
+        if count >= 5 {
+            self.running = false; // stop after 5 ticks
+        }
+        count += 1;
+    }
+}
+```
+
+## Functions
+
+| Function | Description |
+|----------|-------------|
+| `start()` | Start the timer (equivalent to `running = true`) |
+| `stop()` | Stop the timer (equivalent to `running = false`) |
+| `restart()` | Restart the timer if it was previously started |
+
+## Patterns
+
+### One-shot timer
+
+To fire once and stop, set `running` to `false` inside `triggered`:
+
+```slint
+Timer {
+    interval: 2s;
+    triggered() => {
+        self.running = false;
+        debug("fired once after 2 seconds");
+    }
+}
+```
+
+### Repeating timer with counter
+
+```slint
+export component Example inherits Window {
+    property <int> elapsed-seconds: 0;
+
+    Timer {
+        interval: 1s;
+        triggered() => { elapsed-seconds += 1; }
+    }
+
+    Text { text: "Elapsed: " + elapsed-seconds + "s"; }
+}
+```
+
+### Conditional timer
+
+Bind `running` to a condition to start and stop the timer reactively:
+
+```slint
+export component Example inherits Window {
+    property <bool> recording: false;
+    property <int> frames: 0;
+
+    Timer {
+        interval: 16ms; // ~60 fps
+        running: recording;
+        triggered() => { frames += 1; }
+    }
+}
+```

@@ -1,0 +1,415 @@
+---
+title: "Rust Integration"
+description: "Use Slint from Rust with the slint! macro, external .slint files compiled with build.rs, or the interpreter API. Covers properties, callbacks, globals, threading, async, and timers."
+---
+
+The `slint` crate is the primary entry point for embedding Slint UIs in Rust programs. Designs are written in `.slint` markup and connected to Rust logic through generated type-safe structs.
+
+## Installation
+
+Add the following to your `Cargo.toml`:
+
+```toml
+[dependencies]
+slint = "1.16"
+```
+
+If you want to compile `.slint` files at build time (recommended for larger projects), also add the build dependency:
+
+```toml
+[package]
+build = "build.rs"
+
+[dependencies]
+slint = "1.16"
+
+[build-dependencies]
+slint-build = "1.16"
+```
+
+## Three ways to include .slint code
+
+<Tabs>
+  <Tab title="slint! macro">
+    The quickest way to get started is to embed the `.slint` markup directly in your Rust source file using the `slint!` macro:
+
+    ```rust
+    slint::slint! {
+        export component HelloWorld inherits Window {
+            Text {
+                text: "hello world";
+                color: green;
+            }
+        }
+    }
+
+    fn main() {
+        HelloWorld::new().unwrap().run().unwrap();
+    }
+    ```
+
+    This approach is convenient for small components and prototyping, but `.slint` files offer better tooling support (syntax highlighting, live preview, LSP).
+  </Tab>
+  <Tab title="build.rs + include_modules!">
+    For larger projects, place your UI in a dedicated `.slint` file and compile it from a build script. This gives you full LSP support and hot-reload tooling.
+
+    **`ui/app-window.slint`**:
+    ```slint
+    import { Button, VerticalBox } from "std-widgets.slint";
+
+    export component AppWindow inherits Window {
+        in-out property <int> counter: 0;
+        callback request-increase-value();
+
+        VerticalBox {
+            Text {
+                text: "Counter: \{root.counter}";
+            }
+            Button {
+                text: "Increase value";
+                clicked => { root.request-increase-value(); }
+            }
+        }
+    }
+    ```
+
+    **`build.rs`**:
+    ```rust
+    fn main() {
+        slint_build::compile("ui/app-window.slint").unwrap();
+    }
+    ```
+
+    **`src/main.rs`**:
+    ```rust
+    slint::include_modules!();
+
+    fn main() {
+        let app = AppWindow::new().unwrap();
+
+        let app_weak = app.as_weak();
+        app.on_request_increase_value(move || {
+            let app = app_weak.upgrade().unwrap();
+            app.set_counter(app.get_counter() + 1);
+        });
+
+        app.run().unwrap();
+    }
+    ```
+  </Tab>
+  <Tab title="Interpreter API">
+    The interpreter API lets you load `.slint` files dynamically at runtime without a build step. This is useful for applications that need to load UI definitions from user-supplied files or from a network.
+
+    ```toml
+    [dependencies]
+    slint-interpreter = "1.16"
+    ```
+
+    ```rust
+    use slint_interpreter::{ComponentDefinition, ComponentCompiler, ComponentHandle};
+
+    fn main() {
+        let mut compiler = ComponentCompiler::default();
+        let definition =
+            spin_on::spin_on(compiler.build_from_path("ui/app-window.slint"));
+        slint_interpreter::print_diagnostics(compiler.diagnostics());
+
+        if let Some(definition) = definition {
+            let instance = definition.create().unwrap();
+            instance.run().unwrap();
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Generated component API
+
+For each component exported from a `.slint` file that inherits `Window` or `Dialog`, Slint generates a Rust struct with the same name (dashes in names are replaced by underscores).
+
+### Instantiation and lifecycle
+
+```rust
+// Create a new instance
+let window = MyComponent::new().unwrap();
+
+// Show the window (does not block)
+window.show().unwrap();
+
+// Hide the window
+window.hide().unwrap();
+
+// Show the window and run the event loop (blocks until the window is closed)
+window.run().unwrap();
+```
+
+The component struct is a handle holding a strong reference, similar to `Rc`. Use `clone_strong()` to create another strong reference, or `as_weak()` for a weak reference:
+
+```rust
+let strong_clone = window.clone_strong();
+let weak_ref = window.as_weak();
+
+// Upgrade a weak reference (returns Option<MyComponent>)
+if let Some(w) = weak_ref.upgrade() {
+    w.set_counter(42);
+}
+```
+
+### Property getters and setters
+
+For each top-level property `<name>` of type `T`, Slint generates:
+- `fn get_<name>(&self) -> T`
+- `fn set_<name>(&self, value: T)`
+
+```slint
+// In the .slint file:
+export component MyComponent inherits Window {
+    in-out property <int> counter: 0;
+    in-out property <string> title: "Hello";
+}
+```
+
+```rust
+// In Rust:
+let value = component.get_counter();  // -> i32
+component.set_counter(value + 1);
+
+let title = component.get_title();    // -> SharedString
+component.set_title("World".into());
+```
+
+### Callback handlers
+
+For each callback `<name>`, Slint generates:
+- `fn on_<name>(&self, handler: impl Fn(<Args>) + 'static)` — registers a handler
+- `fn invoke_<name>(&self, <args>)` — invokes the callback from Rust
+
+```slint
+// In the .slint file:
+export component MyComponent inherits Window {
+    callback clicked();
+    callback item-selected(string);
+}
+```
+
+```rust
+// Register a handler (captures a weak reference to avoid reference cycles)
+let weak = component.as_weak();
+component.on_clicked(move || {
+    println!("clicked!");
+    if let Some(c) = weak.upgrade() {
+        c.set_counter(0);
+    }
+});
+
+// Register a handler with arguments
+component.on_item_selected(|name: SharedString| {
+    println!("Selected: {}", name);
+});
+
+// Invoke a callback programmatically
+component.invoke_clicked();
+component.invoke_item_selected("option-a".into());
+```
+
+<Warning>
+Avoid capturing a strong reference (`clone_strong`) to the component inside a callback handler — this creates a reference cycle that prevents the component from being dropped. Use `as_weak()` instead.
+</Warning>
+
+### Global singletons
+
+Global singletons declared with `global` and exported from the `.slint` file are accessed via the `global::<G>()` method on the component handle:
+
+```slint
+// In the .slint file:
+export global AppState {
+    in-out property <int> theme-brightness: 100;
+    callback reset();
+}
+```
+
+```rust
+use slint::Global;
+
+// Access the global through the component instance
+let brightness = component.global::<AppState>().get_theme_brightness();
+component.global::<AppState>().set_theme_brightness(80);
+
+component.global::<AppState>().on_reset(|| {
+    println!("reset!");
+});
+```
+
+## ComponentHandle trait
+
+All generated component structs implement the `ComponentHandle` trait, which provides:
+
+| Method | Description |
+|---|---|
+| `show()` | Show the window on screen |
+| `hide()` | Hide the window |
+| `run()` | Show the window and run the event loop |
+| `clone_strong()` | Create a new strong reference |
+| `as_weak()` | Create a weak reference |
+| `global::<G>()` | Access a global singleton |
+
+## Threading and the event loop
+
+The event loop must run on the main thread. Components must also be created on the main thread.
+
+### Communicating from background threads
+
+Use `invoke_from_event_loop()` to schedule work back on the UI thread from a worker thread:
+
+```rust
+use std::thread;
+
+let weak = component.as_weak();
+
+thread::spawn(move || {
+    // Do some work...
+    let result = 42;
+
+    // Send the result back to the UI thread
+    slint::invoke_from_event_loop(move || {
+        if let Some(c) = weak.upgrade() {
+            c.set_counter(result);
+        }
+    }).unwrap();
+});
+
+component.run().unwrap();
+```
+
+### Async support
+
+Use `spawn_local()` to execute an async future on the Slint event loop:
+
+```rust
+slint::spawn_local(async move {
+    // Perform async I/O, then update the UI
+    let data = fetch_data().await;
+    if let Some(c) = weak.upgrade() {
+        c.set_title(data.into());
+    }
+}).unwrap();
+```
+
+<Note>
+`spawn_local()` runs futures on the Slint event loop thread. For Tokio futures, wrap with `async_compat::Compat::new()` to ensure a Tokio runtime is available.
+</Note>
+
+## Timer
+
+Use the `Timer` struct to schedule work after a delay or at a regular interval:
+
+```rust
+use slint::{Timer, TimerMode};
+
+// Fire once after 2 seconds
+let timer = Timer::default();
+timer.start(TimerMode::SingleShot, std::time::Duration::from_secs(2), move || {
+    println!("timer fired");
+});
+
+// Fire every second
+let interval_timer = Timer::default();
+interval_timer.start(TimerMode::Repeated, std::time::Duration::from_secs(1), move || {
+    // update UI...
+});
+
+// Stop a running timer
+interval_timer.stop();
+```
+
+## Common types
+
+Slint exposes several types that map to `.slint` types:
+
+| Slint type | Rust type | Notes |
+|---|---|---|
+| `string` | `SharedString` | Clone is O(1), implements `From<&str>` and `From<String>` |
+| `[T]` (array) | `ModelRc<T>` / `VecModel<T>` | `VecModel` is the standard mutable model |
+| `color` | `Color` | RGBA color value |
+| `brush` | `Brush` | Solid color or gradient |
+| `image` | `Image` | Load with `Image::load_from_path()` |
+| `length` | `f32` | Logical pixels |
+
+```rust
+use slint::{SharedString, VecModel, Color, Image};
+use std::rc::Rc;
+
+// SharedString
+let s: SharedString = "hello".into();
+
+// VecModel for array properties
+let items = Rc::new(VecModel::from(vec!["one".into(), "two".into()]));
+component.set_items(items.into());
+
+// Color
+let red = Color::from_rgb_u8(255, 0, 0);
+
+// Load an image from a file
+let img = Image::load_from_path(std::path::Path::new("assets/logo.png")).unwrap();
+component.set_logo(img);
+```
+
+## Complete example
+
+The following is a complete counter application:
+
+**`ui/main.slint`**:
+```slint
+import { Button, VerticalBox } from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    title: "Counter";
+
+    in-out property <int> counter: 0;
+    callback increment();
+    callback decrement();
+
+    VerticalBox {
+        Text {
+            text: "Count: \{root.counter}";
+            font-size: 24px;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "-"; clicked => { root.decrement(); } }
+            Button { text: "+"; clicked => { root.increment(); } }
+        }
+    }
+}
+```
+
+**`build.rs`**:
+```rust
+fn main() {
+    slint_build::compile("ui/main.slint").unwrap();
+}
+```
+
+**`src/main.rs`**:
+```rust
+slint::include_modules!();
+
+fn main() {
+    let window = MainWindow::new().unwrap();
+
+    let weak = window.as_weak();
+    window.on_increment(move || {
+        let w = weak.upgrade().unwrap();
+        w.set_counter(w.get_counter() + 1);
+    });
+
+    let weak = window.as_weak();
+    window.on_decrement(move || {
+        let w = weak.upgrade().unwrap();
+        w.set_counter(w.get_counter() - 1);
+    });
+
+    window.run().unwrap();
+}
+```

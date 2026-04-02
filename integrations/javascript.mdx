@@ -1,0 +1,314 @@
+---
+title: "JavaScript / Node.js Integration"
+description: "Use Slint from Node.js with the slint-ui package. Covers loadFile, loadSource, properties, callbacks, models, globals, TypeScript support, and a complete example."
+---
+
+<Warning>
+The Node.js integration is currently in **beta**. APIs are mostly stable but may change before a 1.0 release. Changes are documented in the changelog.
+</Warning>
+
+The `slint-ui` npm package lets you build native desktop applications from JavaScript or TypeScript. `.slint` files are compiled at runtime when your application starts.
+
+## Installation
+
+```bash
+npm install slint-ui
+```
+
+**Prerequisites:**
+- Node.js v20 or newer
+- A Rust toolchain (required to build the native module from source if no pre-built binary is available for your platform)
+
+## Loading a .slint file
+
+Use `loadFile()` to compile and load a `.slint` file. The returned object contains constructor functions for each exported `Window` component.
+
+```javascript
+import * as slint from "slint-ui";
+
+const ui = slint.loadFile(new URL("ui/main.slint", import.meta.url));
+const window = new ui.Main();
+await window.run();
+```
+
+Use `loadSource()` to compile Slint markup from a string:
+
+```javascript
+import * as slint from "slint-ui";
+
+const source = `
+    export component Main inherits Window {
+        in-out property <string> greeting: "Hello";
+        Text { text: root.greeting; }
+    }
+`;
+
+const ui = slint.loadSource(source, "main.slint");
+const window = new ui.Main();
+window.greeting = "Hello, world!";
+await window.run();
+```
+
+<Note>
+`loadFile()` and `loadSource()` are synchronous and throw a `CompileError` if the `.slint` file contains errors.
+</Note>
+
+## Accessing properties
+
+Properties declared as `out` or `in-out` in the `.slint` file are exposed as JavaScript properties on the component instance. Dashes in names are replaced by underscores.
+
+```slint
+// main.slint
+export component Main inherits Window {
+    in-out property <int> counter: 0;
+    in-out property <string> title: "Hello";
+}
+```
+
+```javascript
+const window = new ui.Main();
+
+// Read a property
+console.log(window.counter);  // 0
+
+// Write a property
+window.counter = 42;
+window.title = "World";
+```
+
+## Callbacks
+
+Callbacks are exposed as JavaScript properties. Assign a function to register a handler, or call the property as a function to invoke the callback.
+
+```slint
+// main.slint
+export component Main inherits Window {
+    callback clicked();
+    callback item-selected(string);
+}
+```
+
+```javascript
+const window = new ui.Main();
+
+// Register a handler
+window.clicked = () => {
+    console.log("clicked!");
+};
+
+// Register a handler with arguments
+window.item_selected = (name) => {
+    console.log("Selected:", name);
+};
+
+// Invoke a callback programmatically
+window.clicked();
+window.item_selected("option-a");
+```
+
+## Initializing via the constructor
+
+You can set initial property values and callbacks by passing an object to the component constructor:
+
+```javascript
+const window = new ui.MainWindow({
+    counter: 42,
+    clicked: () => console.log("hello"),
+});
+```
+
+## Models
+
+For array-typed properties, you can assign a plain JavaScript array or an `ArrayModel` instance.
+
+### Plain arrays (read-only updates)
+
+Assigning an array replaces the model. Getting the property returns a copy of the array.
+
+```javascript
+window.items = ["one", "two", "three"];
+
+// Re-assign to add an item (cannot mutate in place)
+window.items = window.items.concat("four");
+```
+
+### ArrayModel (mutable)
+
+`ArrayModel` is a reactive model that notifies the view when rows are added, removed, or changed:
+
+```javascript
+import * as slint from "slint-ui";
+
+const model = new slint.ArrayModel(["one", "two", "three"]);
+window.items = model;
+
+// Mutate the model — the view updates automatically
+model.push("four");
+model.remove(0, 1);      // remove 1 element at index 0
+model.setRowData(1, "updated");
+```
+
+### Custom models
+
+Extend `slint.Model<T>` to implement a fully custom data source:
+
+```javascript
+import { Model } from "slint-ui";
+
+class MyModel extends Model {
+    #data = [];
+
+    constructor(data) {
+        super();
+        this.#data = data;
+    }
+
+    rowCount() {
+        return this.#data.length;
+    }
+
+    rowData(row) {
+        return this.#data[row];
+    }
+
+    setRowData(row, data) {
+        this.#data[row] = data;
+        this.notifyRowDataChanged(row);
+    }
+
+    push(item) {
+        const size = this.#data.length;
+        this.#data.push(item);
+        this.notifyRowAdded(size, 1);
+    }
+}
+```
+
+## Global singletons
+
+Global singletons exported from the `.slint` file are accessible as properties on the component instance, named after the global (dashes replaced by underscores):
+
+```slint
+// main.slint
+export global AppState {
+    in-out property <int> brightness: 100;
+}
+
+export component Main inherits Window { /* ... */ }
+```
+
+```javascript
+const window = new ui.Main();
+
+// Access the global
+console.log(window.AppState.brightness);   // 100
+window.AppState.brightness = 80;
+```
+
+## Running the event loop
+
+```javascript
+// Convenience: show the window and run the event loop
+await window.run();
+
+// Manual: show/hide without blocking
+window.show();
+// ... later
+window.hide();
+```
+
+To run code once the event loop has started, use `runEventLoop()`:
+
+```javascript
+import { runEventLoop, quitEventLoop } from "slint-ui";
+
+window.show();
+await runEventLoop();
+```
+
+## TypeScript support
+
+The `slint-ui` package includes full TypeScript definitions. Import types directly:
+
+```typescript
+import * as slint from "slint-ui";
+import type { ComponentHandle, ArrayModel, Model } from "slint-ui";
+
+const ui = slint.loadFile(new URL("ui/main.slint", import.meta.url));
+const window = new ui.Main() as ComponentHandle;
+```
+
+## Type mappings
+
+| `.slint` type | JavaScript type | Notes |
+|---|---|---|
+| `int` | `Number` | |
+| `float` | `Number` | |
+| `string` | `String` | |
+| `color` | `RgbaColor` | `{ red, green, blue, alpha }` in 0–255 |
+| `brush` | `Brush` | |
+| `image` | `ImageData` | |
+| `length` | `Number` | Logical pixels |
+| `duration` | `Number` | Milliseconds |
+| `angle` | `Number` | Degrees |
+| struct | `Object` | Each field is a property |
+| array | `Array` or `Model` | |
+| enumeration | `String` | The enum variant name |
+
+## Complete example
+
+**`ui/todo.slint`**:
+```slint
+import { CheckBox, Button, ListView, LineEdit } from "std-widgets.slint";
+
+export struct TodoItem {
+    title: string,
+    checked: bool,
+}
+
+export component MainWindow inherits Window {
+    title: "Todo";
+    callback todo-added(string);
+    in-out property <[TodoItem]> todo-model;
+
+    VerticalLayout {
+        HorizontalLayout {
+            text-edit := LineEdit {
+                placeholder-text: "New todo...";
+                accepted(text) => { todo-added(text); }
+            }
+            Button {
+                text: "Add";
+                clicked => { todo-added(text-edit.text); }
+            }
+        }
+        ListView {
+            for todo in todo-model: HorizontalLayout {
+                CheckBox {
+                    text: todo.title;
+                    checked: todo.checked;
+                }
+            }
+        }
+    }
+}
+```
+
+**`main.js`**:
+```javascript
+import * as slint from "slint-ui";
+
+const ui = slint.loadFile(new URL("ui/todo.slint", import.meta.url));
+const app = new ui.MainWindow();
+
+const model = new slint.ArrayModel([
+    { title: "Write docs", checked: false },
+]);
+app.todo_model = model;
+
+app.todo_added = (text) => {
+    model.push({ title: text, checked: false });
+};
+
+await app.run();
+```

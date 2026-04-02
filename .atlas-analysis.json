@@ -1,0 +1,152 @@
+{
+  "projectType": "framework",
+  "projectName": "Slint",
+  "projectDescription": "Slint is an open-source declarative GUI toolkit for building native user interfaces for embedded systems, desktops, and mobile platforms, using a dedicated .slint markup language connected to business logic in Rust, C++, JavaScript, or Python.",
+  "theme": "palm",
+  "primaryColor": "#247cf4",
+  "lightColor": "#247cf4",
+  "darkColor": "#25436d",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guide",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "tutorial"
+            ]
+          },
+          {
+            "group": "Slint Language",
+            "pages": [
+              "language/concepts",
+              "language/properties-and-bindings",
+              "language/components-and-layouts",
+              "language/states-and-animations",
+              "language/functions-callbacks-globals"
+            ]
+          },
+          {
+            "group": "Development",
+            "pages": [
+              "development/custom-controls",
+              "development/best-practices",
+              "development/translations",
+              "development/fonts",
+              "development/debugging"
+            ]
+          },
+          {
+            "group": "Platforms",
+            "pages": [
+              "platforms/desktop",
+              "platforms/embedded",
+              "platforms/web",
+              "platforms/mobile"
+            ]
+          },
+          {
+            "group": "Tooling",
+            "pages": [
+              "tooling/editor-setup",
+              "tooling/lsp-and-live-preview",
+              "tooling/figma-import",
+              "tooling/slintpad"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Slint Language Reference",
+            "pages": [
+              "reference/overview",
+              "reference/primitive-types",
+              "reference/colors-and-brushes",
+              "reference/elements",
+              "reference/layouts",
+              "reference/gestures",
+              "reference/keyboard-input",
+              "reference/timer",
+              "reference/global-functions"
+            ]
+          },
+          {
+            "group": "Standard Widgets",
+            "pages": [
+              "reference/std-widgets/overview",
+              "reference/std-widgets/style",
+              "reference/std-widgets/basic-widgets",
+              "reference/std-widgets/views",
+              "reference/std-widgets/layouts"
+            ]
+          },
+          {
+            "group": "Backends & Renderers",
+            "pages": [
+              "reference/backends-renderers",
+              "reference/backend-winit",
+              "reference/backend-qt",
+              "reference/backend-linuxkms"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Language Integrations",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "integrations/overview"
+            ]
+          },
+          {
+            "group": "Language APIs",
+            "pages": [
+              "integrations/rust",
+              "integrations/cpp",
+              "integrations/javascript",
+              "integrations/python"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Declarative .slint markup language for UI design, separate from business logic",
+    "Multi-language bindings: Rust, C++, JavaScript/Node.js, and Python",
+    "Cross-platform: desktop (Windows, macOS, Linux), embedded (STM32, RP2040, etc.), mobile, and WebAssembly",
+    "Multiple rendering backends: FemtoVG (OpenGL ES), Skia, software (CPU-only)",
+    "LSP server with live preview, VS Code extension, and editor integrations",
+    "Figma-to-Slint plugin for design import",
+    "Built-in standard widgets library (std-widgets) with native look-and-feel",
+    "Reactive property binding system with automatic dependency tracking",
+    "Animations, states, transitions, and gestures built into the language",
+    "Internationalization (i18n) and translation support"
+  ],
+  "publicApiSurface": [
+    "slint! macro (Rust inline DSL)",
+    "include_modules! macro (Rust, compiles external .slint files)",
+    "slint_build::compile() (Rust build script API)",
+    "ComponentHandle trait (show/hide/run/clone_strong/as_weak)",
+    "invoke_from_event_loop() (cross-thread UI updates)",
+    "spawn_local() (async future execution)",
+    "Timer (delayed/repeating callbacks)",
+    "SharedString, SharedVector, Brush, Color, Image (core types)",
+    "Global trait and global singletons",
+    "C++ slint::ComponentHandle<T>, slint::SharedString, slint::Color",
+    "Node.js: loadFile(), loadSource(), ComponentHandle",
+    "Python: slint.load_file(), slint.load_source()",
+    "slint-viewer CLI tool (--auto-reload live preview)",
+    "slint-lsp LSP server",
+    "slintc compiler CLI",
+    "SlintPad (online playground at slintpad.com)"
+  ]
+}

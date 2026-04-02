@@ -1,0 +1,204 @@
+---
+title: "Desktop"
+description: "Build and distribute Slint applications on Windows, macOS, and Linux."
+---
+
+Slint runs on Windows, macOS, and popular Linux distributions. The table below covers the OS versions that Slint tests against. The general objective is to support operating systems still receiving vendor support at the time of each Slint release.
+
+<CardGroup cols={3}>
+  <Card title="Windows" icon="windows">
+    Windows 10 (x86-64) and Windows 11 (x86-64, aarch64)
+  </Card>
+  <Card title="macOS" icon="apple">
+    macOS 14 Sonoma, macOS 15 Sequoia, macOS 26 (aarch64)
+  </Card>
+  <Card title="Linux" icon="linux">
+    Any distribution with Wayland or X11, glibc, and D-Bus
+  </Card>
+</CardGroup>
+
+<Note>
+  Need support for a platform or version not listed here? [Contact us](https://slint.dev/contact).
+</Note>
+
+## Renderers
+
+Slint separates the windowing backend from the renderer. On desktop, the **Winit** backend (default) and the **Qt** backend are available. You can override the renderer at runtime using the `SLINT_BACKEND` environment variable.
+
+| Renderer | Backend | GPU | Notes |
+|----------|---------|-----|-------|
+| Software | Winit, Qt | No | Portable; no GPU required |
+| FemtoVG | Winit | OpenGL (required) | Highly portable GPU renderer |
+| Skia | Winit | OpenGL, Metal, Vulkan, Direct3D | High-quality; larger binary |
+| Qt (QPainter) | Qt | No | Native Qt widgets and styling |
+
+To select a specific backend and renderer combination, set the environment variable before running your app:
+
+```bash
+# Winit backend with software renderer
+SLINT_BACKEND=winit-software ./my_app
+
+# Winit backend with Skia renderer
+SLINT_BACKEND=winit-skia ./my_app
+
+# Qt backend (selected automatically on Linux when Qt is installed)
+SLINT_BACKEND=qt ./my_app
+```
+
+### Enabling renderers in Rust
+
+Add the desired renderer feature to your `Cargo.toml`:
+
+```toml
+[dependencies]
+slint = { version = "1", features = ["renderer-skia"] }
+```
+
+Available renderer features: `renderer-software`, `renderer-femtovg`, `renderer-skia`.
+
+## Native look with the Qt backend
+
+On Linux, when `qmake` is found in your `PATH`, Slint automatically includes the Qt backend. The Qt backend renders using QPainter and applies Qt's native widget styling, giving your app the look and feel of the host desktop environment.
+
+The Qt backend is selected automatically at runtime after the Winit backend is tried. To force it:
+
+```bash
+SLINT_BACKEND=qt ./my_app
+```
+
+To include the Qt backend in a Rust build explicitly:
+
+```toml
+[dependencies]
+slint = { version = "1", features = ["backend-qt"] }
+```
+
+## Platform-specific notes
+
+<Tabs>
+  <Tab title="Windows">
+
+### Console window
+
+By default, Windows shows a console window alongside your application. Suppress it by declaring the `windows` subsystem.
+
+**Rust** — add to the top of your `main.rs`:
+
+```rust
+#![windows_subsystem = "windows"]
+```
+
+To keep console output in debug builds only:
+
+```rust
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+```
+
+**C++ (CMake)** — set the `WIN32_EXECUTABLE` target property:
+
+```cmake
+add_executable(my_program ...)
+set_property(TARGET my_program APPEND PROPERTY WIN32_EXECUTABLE TRUE)
+```
+
+**Python** — rename your script from `.py` to `.pyw`, or launch it with `pythonw.exe` instead of `python.exe`.
+
+### Stack overflows in Rust debug builds
+
+Windows MSVC defaults to a smaller main-thread stack than Linux or macOS. Debug Rust builds can hit this limit and abort with `STATUS_STACK_OVERFLOW`. Fix it by adding a `.cargo/config.toml` to your project:
+
+```toml
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:8000000"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/STACK:8000000"]
+```
+
+This sets the stack size to 8 MB, matching the Linux default.
+
+  </Tab>
+  <Tab title="macOS">
+
+Slint is tested on macOS 14 (Sonoma) through macOS 26 on Apple Silicon (aarch64). The Winit backend with FemtoVG or Skia is recommended.
+
+Install Xcode command-line tools before building:
+
+```bash
+xcode-select --install
+```
+
+For Skia renderer support, if you see an `xcrun` error about `PlatformVersion`, switch to the full Xcode installation:
+
+```bash
+sudo xcode-select -switch /Applications/Xcode.app/Contents/Developer
+```
+
+  </Tab>
+  <Tab title="Linux">
+
+Linux distributions present a diverse landscape. Slint should run on any distribution that provides:
+
+- Wayland or X11
+- glibc
+- D-Bus
+
+For Debian/Ubuntu, install the required development libraries:
+
+```bash
+sudo apt install \
+  libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev \
+  libfontconfig-dev libssl-dev clang pkg-config
+```
+
+If you only use the Wayland backend (`backend-winit-wayland`) and not X11, the `xcb` packages are not required.
+
+**Qt backend**: Qt is detected automatically when `qmake` is in `PATH`. Install Qt via your distribution's package manager or from [qt.io](https://www.qt.io/download).
+
+  </Tab>
+</Tabs>
+
+## Cargo features for desktop builds
+
+The following Rust Cargo features are relevant for desktop targets:
+
+| Feature | Description |
+|---------|-------------|
+| `backend-winit` | Default cross-platform backend (Winit) |
+| `backend-winit-x11` | Winit with X11 support only |
+| `backend-winit-wayland` | Winit with Wayland support only |
+| `backend-qt` | Qt backend for native widget styling |
+| `renderer-femtovg` | FemtoVG OpenGL renderer |
+| `renderer-skia` | Skia renderer (larger binary, best quality) |
+| `renderer-software` | CPU-only software renderer |
+
+A minimal desktop build with software rendering:
+
+```toml
+[dependencies]
+slint = { version = "1", features = ["backend-winit", "renderer-software"] }
+```
+
+## Build and distribution
+
+<Steps>
+  <Step title="Build a release binary">
+
+```bash
+cargo build --release
+```
+
+The binary is placed in `target/release/`.
+
+  </Step>
+  <Step title="Bundle assets">
+
+    If your application loads `.slint` files at runtime or uses custom fonts or images, bundle them alongside the binary. Slint's build script embeds `.slint` files into the binary by default when you use `slint_build::compile` in `build.rs`.
+
+  </Step>
+  <Step title="Distribute">
+
+    On Windows, bundle the MSVC redistributable if you compiled with MSVC. On Linux, either link glibc statically or target a sufficiently old glibc baseline for broad compatibility. On macOS, code-sign and notarize the app bundle for distribution outside the App Store.
+
+  </Step>
+</Steps>

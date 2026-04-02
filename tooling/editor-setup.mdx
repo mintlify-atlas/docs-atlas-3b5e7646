@@ -1,0 +1,322 @@
+---
+title: "Editor Setup"
+description: "Configure your editor for Slint development with syntax highlighting, code completion, go-to-definition, and live preview."
+---
+
+Slint provides rich editor support through the [Slint Language Server (slint-lsp)](/tooling/lsp-and-live-preview) and dedicated extensions or configuration files for all major editors. VS Code is the recommended starting point for new users.
+
+<Tabs>
+  <Tab title="VS Code">
+    VS Code is the easiest editor to get started with for Slint development. The official Slint extension provides syntax highlighting, code completion, go-to-definition, error diagnostics, and an integrated live preview panel — no manual LSP configuration needed.
+
+    **Features**
+    - Syntax highlighting for `.slint` files
+    - Code completion and go-to-definition
+    - Inline error diagnostics
+    - Integrated live preview panel (no separate window required)
+    - Project templates via the command palette
+
+    **Installation**
+
+    <Steps>
+      <Step title="Install VS Code">
+        Download and install [Visual Studio Code](https://code.visualstudio.com).
+      </Step>
+      <Step title="Install the Slint extension">
+        Open the Extensions view (`Ctrl+Shift+X`), search for **Slint**, and install the extension published by Slint. Or install directly from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Slint.slint).
+      </Step>
+      <Step title="Create a new project">
+        Open the command palette (`Ctrl+Shift+P` / `Cmd+Shift+P` on macOS) and run **Slint: Create New Project from Template**. Choose your backend language (Rust, C++, JavaScript, or Python), select a destination folder, and name your project.
+      </Step>
+    </Steps>
+
+    <Tip>
+      To open the live preview for a component, place the cursor on the component name and use the **Show Preview** code action from the command palette or the lightbulb icon.
+    </Tip>
+  </Tab>
+
+  <Tab title="JetBrains IDEs">
+    A community-maintained plugin for the IntelliJ platform is available at [kizeevov/slint-idea-plugin](https://github.com/kizeevov/slint-idea-plugin). It works with IntelliJ IDEA, CLion, and other JetBrains IDEs.
+
+    <Note>
+      This plugin is developed by [@kizeevov](https://github.com/kizeevov) and is not officially maintained by the Slint team.
+    </Note>
+
+    **Installation**
+
+    <Steps>
+      <Step title="Open plugin settings">
+        Go to **File > Settings > Plugins** (or **JetBrains IDE > Settings > Plugins** on macOS).
+      </Step>
+      <Step title="Search for Slint">
+        In the Marketplace tab, search for **Slint** and install the plugin.
+      </Step>
+      <Step title="Restart the IDE">
+        Restart your IDE to activate the plugin.
+      </Step>
+    </Steps>
+
+    **Features**
+    - Syntax highlighting for `.slint` files
+    - Basic code completion via the LSP integration
+  </Tab>
+
+  <Tab title="Helix">
+    [Helix](https://helix-editor.com/) has built-in Tree-sitter support for Slint and detects `slint-lsp` automatically once it is installed. No additional configuration is needed.
+
+    **Installation**
+
+    <Steps>
+      <Step title="Install slint-lsp">
+        ```bash
+        cargo install slint-lsp
+        ```
+        See [LSP Server and Live Preview](/tooling/lsp-and-live-preview) for alternative installation methods.
+      </Step>
+      <Step title="Verify detection">
+        Run the following to confirm Helix has found the language server:
+        ```bash
+        hx --health slint
+        ```
+        Expected output:
+        ```
+        Configured language servers:
+          ✓ slint-lsp: /home/user/.local/bin/slint-lsp
+        Configured debug adapter: None
+        Configured formatter: None
+        Highlight queries: ✓
+        Textobject queries: ✓
+        Indent queries: ✓
+        ```
+      </Step>
+    </Steps>
+
+    **Features**
+    - Syntax highlighting (Tree-sitter)
+    - Code completion and diagnostics via LSP
+    - Live preview via code actions
+
+    **Live preview**
+
+    Place the cursor on a component name and trigger code actions (bound to `<space>a` by default). Select **Show Preview** from the menu.
+  </Tab>
+
+  <Tab title="Neovim / Vim">
+    **Neovim**
+
+    <Steps>
+      <Step title="Install slint-lsp">
+        Install via Cargo or Mason:
+        ```bash
+        cargo install slint-lsp
+        ```
+        Or, inside Neovim:
+        ```
+        :MasonInstall slint-lsp
+        ```
+      </Step>
+      <Step title="Install the vim-slint plugin">
+        Add [slint-ui/vim-slint](https://github.com/slint-ui/vim-slint) with your plugin manager to enable `.slint` filetype detection.
+      </Step>
+      <Step title="Configure nvim-lspconfig">
+        Add Slint LSP support using [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig):
+        ```lua
+        require('lspconfig').slint_lsp.setup {}
+        ```
+      </Step>
+    </Steps>
+
+    **Live preview in Neovim**
+
+    Place the cursor on a component name and run the code action (`gra` by default, or `vim.lsp.buf.code_action()`). Select **Show Preview**.
+
+    **Tree-sitter**
+
+    If you use `nvim-treesitter`, install the Slint parser for syntax highlighting and indentation:
+    ```
+    :TSInstall slint
+    ```
+
+    ---
+
+    **Vim**
+
+    <Steps>
+      <Step title="Install the vim-slint plugin">
+        Add [slint-ui/vim-slint](https://github.com/slint-ui/vim-slint) for filetype detection. Alternatively, add to your `vimrc`:
+        ```vim
+        autocmd BufEnter *.slint :setlocal filetype=slint
+        ```
+      </Step>
+      <Step title="Install slint-lsp">
+        ```bash
+        cargo install slint-lsp
+        ```
+        Ensure the binary is on your `PATH`.
+      </Step>
+      <Step title="Configure Conquer of Completion (CoC)">
+        Install [coc.nvim](https://github.com/neoclide/coc.nvim), then run `:CocConfig` and add:
+        ```json
+        {
+          "languageserver": {
+            "slint": {
+              "command": "slint-lsp",
+              "filetypes": ["slint"]
+            }
+          }
+        }
+        ```
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Kate">
+    Kate requires the Slint syntax highlighting file to be installed before the LSP client can be enabled.
+
+    **Features**
+    - Syntax highlighting
+    - Code completion and diagnostics via LSP
+    - Live preview via code action
+
+    <Steps>
+      <Step title="Install syntax highlighting">
+        **Linux:**
+        ```bash
+        mkdir -p ~/.local/share/org.kde.syntax-highlighting/syntax/
+        wget https://raw.githubusercontent.com/slint-ui/slint/master/editors/kate/slint.ksyntaxhighlighter.xml \
+          -O ~/.local/share/org.kde.syntax-highlighting/syntax/slint.xml
+        ```
+
+        **Windows:** Download [slint.ksyntaxhighlighter.xml](https://github.com/slint-ui/slint/blob/master/editors/kate/slint.ksyntaxhighlighter.xml) into `%USERPROFILE%\AppData\Local\org.kde.syntax-highlighting\syntax`.
+      </Step>
+      <Step title="Install slint-lsp">
+        ```bash
+        cargo install slint-lsp
+        ```
+      </Step>
+      <Step title="Enable the LSP client plugin">
+        Go to **Settings > Configure Kate > Plugins** and enable **LSP Client**.
+      </Step>
+      <Step title="Add the Slint server configuration">
+        In **LSP Client > User Server Settings**, paste:
+        ```json
+        {
+          "servers": {
+            "Slint": {
+              "path": ["%{ENV:HOME}/.cargo/bin", "%{ENV:USERPROFILE}/.cargo/bin"],
+              "command": ["slint-lsp"],
+              "highlightingModeRegex": "Slint"
+            }
+          }
+        }
+        ```
+      </Step>
+    </Steps>
+
+    **Live preview**
+
+    Place the cursor on a component name definition (e.g. `MainWindow` in `component MainWindow inherits Window {}`), then use `Alt+Enter` to open the code action menu and select **Show Preview**. Alternatively, use the menu **LSP Client > Code Action > Show Preview**.
+  </Tab>
+
+  <Tab title="Zed">
+    [Zed](https://zed.dev) has an official Slint extension that bundles the latest release of `slint-lsp`.
+
+    **Features**
+    - Syntax highlighting
+    - Code completion via the bundled slint-lsp
+
+    <Steps>
+      <Step title="Open the extensions tab">
+        Go to **Zed > Extensions** in the menu bar.
+      </Step>
+      <Step title="Search and install">
+        Type **slint** in the search field and click **Install** for the Slint extension.
+      </Step>
+    </Steps>
+
+    <Note>
+      The Zed extension bundles its own `slint-lsp` release. You do not need to install `slint-lsp` separately.
+    </Note>
+  </Tab>
+
+  <Tab title="Sublime Text">
+    **Features**
+    - Syntax highlighting
+    - Code completion and diagnostics via LSP
+    - Live preview
+
+    <Steps>
+      <Step title="Install slint-lsp">
+        ```bash
+        cargo install slint-lsp
+        ```
+      </Step>
+      <Step title="Install the LSP package">
+        Using Package Control in Sublime Text, install [sublimelsp/LSP](https://github.com/sublimelsp/LSP).
+      </Step>
+      <Step title="Download syntax highlighting files">
+        Download the following files into your User Package folder (e.g. `~/Library/Application Support/Sublime Text/Packages/User/` on macOS):
+        - `https://raw.githubusercontent.com/slint-ui/slint/master/editors/sublime/Slint.sublime-syntax`
+        - `https://raw.githubusercontent.com/slint-ui/slint/master/editors/sublime/Slint.tmPreferences`
+      </Step>
+      <Step title="Download LSP settings">
+        Download `https://raw.githubusercontent.com/slint-ui/slint/master/editors/sublime/LSP.sublime-settings` into your User Package folder.
+      </Step>
+      <Step title="Update the binary path">
+        Open `LSP.sublime-settings` and update the command path to point to your `slint-lsp` binary, replacing `YOUR_USER` with your username:
+        ```json
+        "command": ["/home/YOUR_USER/.cargo/bin/slint-lsp"]
+        ```
+      </Step>
+      <Step title="Enable the language server">
+        From the Command Palette, run **LSP: Enable Language Server Globally** (or **in Project**).
+      </Step>
+    </Steps>
+
+    **Live preview**
+
+    Open a `.slint` file, place the cursor on a component name, and click the **Show preview** button that appears on the right side of the editor pane.
+  </Tab>
+
+  <Tab title="Other editors (manual LSP)">
+    If your editor supports the Language Server Protocol but is not listed above, you can configure it to use `slint-lsp` manually. Slint LSP works with any LSP-compatible editor.
+
+    <Steps>
+      <Step title="Install slint-lsp">
+        ```bash
+        cargo install slint-lsp
+        ```
+        The binary is installed to `~/.cargo/bin/slint-lsp`. See [LSP Server and Live Preview](/tooling/lsp-and-live-preview) for pre-built binary downloads.
+      </Step>
+      <Step title="Configure your editor">
+        Point your editor's LSP client at the `slint-lsp` binary. No arguments are required. Associate the server with files of type `slint` or the `.slint` extension.
+      </Step>
+    </Steps>
+
+    Consult your editor's documentation for the exact LSP client configuration format. For more details on what `slint-lsp` provides and its configuration options, see [LSP Server and Live Preview](/tooling/lsp-and-live-preview).
+  </Tab>
+</Tabs>
+
+## Editor support matrix
+
+| Editor | Syntax highlighting | Completion | Live preview |
+|---|---|---|---|
+| VS Code | Yes | Yes | Yes (integrated panel) |
+| JetBrains IDEs | Yes | Yes | — |
+| Helix | Yes (Tree-sitter) | Yes | Yes |
+| Neovim | Yes (Tree-sitter) | Yes | Yes |
+| Vim | Yes | Yes | — |
+| Kate | Yes | Yes | Yes |
+| Zed | Yes | Yes | — |
+| Sublime Text | Yes | Yes | Yes |
+
+## Additional resources
+
+<CardGroup cols={2}>
+  <Card title="LSP Server and Live Preview" icon="server" href="/tooling/lsp-and-live-preview">
+    Install and configure slint-lsp, use slint-viewer, and understand all available LSP features.
+  </Card>
+  <Card title="SlintPad" icon="globe" href="/tooling/slintpad">
+    Try Slint in the browser without any local setup.
+  </Card>
+</CardGroup>

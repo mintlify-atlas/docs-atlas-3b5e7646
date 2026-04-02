@@ -1,0 +1,450 @@
+---
+title: "Functions, Callbacks, and Globals"
+description: "Declare functions, callbacks, and global singletons in Slint. Learn about structs, enums, for/if repetition, and connecting UI to backend code."
+---
+
+Slint provides several mechanisms for organizing reusable logic, communicating with the host language, and sharing state across an application.
+
+## Functions
+
+Functions in Slint are named, reusable blocks of logic that can be called from property bindings, callbacks, and other functions.
+
+### Declaring functions
+
+```slint
+export component Example {
+    function my-function(parameter: int) -> string {
+        return "result";
+    }
+}
+```
+
+- Parameters are declared as `name: type` inside parentheses.
+- The return type follows `->`. Omit `->` if the function returns nothing (`void`).
+- If no explicit `return` statement is present, the value of the last expression is returned.
+- Functions can be declared on a component or on a child element within a component.
+
+### Calling functions
+
+Call a function by name (resolved up the element tree) or with an explicit element target:
+
+```slint
+import { Button, VerticalBox } from "std-widgets.slint";
+
+export component Example {
+    // Call by name — resolves to root-level function
+    property <string> my-property: my-function();
+    // Call on a named element
+    property <int> my-other-property: my_button.my-other-function();
+
+    pure function my-function() -> string {
+        return "result";
+    }
+
+    VerticalBox {
+        Text {
+            text: root.my-function();
+        }
+
+        my_button := Button {
+            text: "Click me";
+            clicked => { self.text = root.my-other-property; }
+            pure function my-other-function() -> int {
+                return 42;
+            }
+        }
+    }
+}
+```
+
+### Function visibility
+
+By default, functions are private. Use `public` or `protected` to change this:
+
+| Modifier | Accessible from |
+|----------|----------------|
+| (none) | Within the same component only |
+| `public` | Any component that has this component as a child element; also callable from backend code |
+| `protected` | Only components that directly inherit from this component |
+
+```slint
+export component HasFunction {
+    public pure function double(x: int) -> int {
+        return x * 2;
+    }
+}
+
+export component CallsFunction {
+    property <int> test: my-friend.double(1);
+    my-friend := HasFunction {}
+}
+```
+
+<Note>
+Functions declared on child elements (not at the root level) are not accessible from other components, even if marked `public`, because the child element itself is not exposed.
+</Note>
+
+### Pure functions
+
+Annotate a function with `pure` to declare it has no side effects. Pure functions can be called from property binding expressions:
+
+```slint
+export component Example {
+    pure function clamp-value(v: int, min: int, max: int) -> int {
+        if (v < min) { return min; }
+        if (v > max) { return max; }
+        return v;
+    }
+
+    property <int> raw-value: 150;
+    property <int> clamped: clamp-value(raw-value, 0, 100);
+}
+```
+
+The purity of private functions is inferred automatically. You can annotate them explicitly to have the compiler enforce purity.
+
+### Name resolution
+
+When calling a function without an element name, Slint searches up the element tree starting from `self`:
+
+```slint
+export component Example {
+    property <int> secret_number: my-function(); // calls root-level version → 1
+
+    public pure function my-function() -> int { return 1; }
+
+    VerticalLayout {
+        public pure function my-function() -> int { return 2; }
+
+        Text {
+            text: "The secret number is " + my-function(); // calls Text's version → 3
+            public pure function my-function() -> int { return 3; }
+        }
+
+        Text {
+            text: "The other secret number is " + my-function(); // calls VerticalLayout's version → 2
+        }
+    }
+}
+```
+
+## Callbacks
+
+Callbacks are the primary mechanism for communicating from the UI to the host language (Rust, C++, JavaScript, Python).
+
+### Declaring callbacks
+
+```slint
+export component Example inherits Rectangle {
+    callback clicked;
+    callback hello(int, string);
+    callback compute(int, int) -> int;
+}
+```
+
+Callbacks can have parameters and a return type. Parameter names are optional but improve readability:
+
+```slint
+export component Example inherits Rectangle {
+    callback hello(foo: int, bar: string);
+}
+```
+
+### Handling callbacks in Slint
+
+Assign a handler using the `=>` arrow syntax:
+
+```slint
+export component Example inherits Rectangle {
+    callback hello;
+
+    area := TouchArea {
+        clicked => {
+            root.hello();
+        }
+    }
+}
+```
+
+Callbacks with parameters and return values:
+
+```slint
+export component Example inherits Rectangle {
+    callback compute(int, int) -> int;
+    compute(aa, bb) => { aa + bb }
+}
+```
+
+### Callback aliases
+
+Forward a callback to another element's callback using `<=>`:
+
+```slint
+export component Example inherits Rectangle {
+    callback clicked <=> area.clicked;
+    area := TouchArea {}
+}
+```
+
+### Handling callbacks in the host language
+
+When a component is `export`ed and a callback is declared, the host language can set the handler:
+
+<Tabs>
+  <Tab title="Rust">
+    ```rust
+    let app = App::new();
+    app.on_clicked(|| {
+        println!("Button clicked!");
+    });
+    ```
+  </Tab>
+  <Tab title="C++">
+    ```cpp
+    auto app = App::create();
+    app->on_clicked([] {
+        std::cout << "Button clicked!" << std::endl;
+    });
+    ```
+  </Tab>
+  <Tab title="JavaScript">
+    ```js
+    let app = new App();
+    app.on_clicked(() => {
+        console.log("Button clicked!");
+    });
+    ```
+  </Tab>
+</Tabs>
+
+### Functions vs. callbacks
+
+<AccordionGroup>
+  <Accordion title="Use a callback when...">
+    - The handler will be implemented in Rust, C++, JavaScript, or Python
+    - You need to declare the interface without providing an implementation yet
+    - You want to use the two-way binding alias syntax (`<=>`)
+  </Accordion>
+  <Accordion title="Use a function when...">
+    - The logic is entirely within Slint
+    - You don't need the host language to provide the implementation
+    - You want `private` or `protected` visibility
+  </Accordion>
+</AccordionGroup>
+
+## Global singletons
+
+A `global` is a named singleton whose properties and callbacks are accessible from any component in the project:
+
+```slint
+global Palette {
+    in-out property<color> primary: blue;
+    in-out property<color> secondary: green;
+}
+
+export component Example inherits Rectangle {
+    background: Palette.primary;
+    border-color: Palette.secondary;
+    border-width: 2px;
+}
+```
+
+Access global members with `GlobalName.member`.
+
+### Globals with callbacks
+
+Export a global to expose it to the host language:
+
+```slint
+export global Logic {
+    in-out property <int> the-value;
+    pure callback magic-operation(int) -> int;
+}
+```
+
+<Tabs>
+  <Tab title="Rust">
+    ```rust
+    slint::slint! {
+        export global Logic {
+            in-out property <int> the-value;
+            pure callback magic-operation(int) -> int;
+        }
+
+        export component App inherits Window {
+            // ...
+        }
+    }
+
+    fn main() {
+        let app = App::new();
+        app.global::<Logic>().on_magic_operation(|value| {
+            value * 2
+        });
+        app.global::<Logic>().set_the_value(42);
+    }
+    ```
+  </Tab>
+  <Tab title="C++">
+    ```cpp
+    auto app = App::create();
+    app->global<Logic>().on_magic_operation([](int value) -> int {
+        return value * 2;
+    });
+    app->global<Logic>().set_the_value(42);
+    ```
+  </Tab>
+  <Tab title="JavaScript">
+    ```js
+    let app = new App();
+    app.Logic.magic_operation = (value) => value * 2;
+    app.Logic.the_value = 42;
+    ```
+  </Tab>
+</Tabs>
+
+### Re-exposing global properties
+
+Components can re-expose global properties using two-way bindings, making them accessible at the window level:
+
+```slint
+global Logic {
+    in-out property <int> the-value;
+    pure callback magic-operation(int) -> int;
+}
+
+export component MainWindow inherits Window {
+    in-out property the-value <=> Logic.the-value;
+    pure callback magic-operation <=> Logic.magic-operation;
+}
+```
+
+<Warning>
+Global singletons are not shared between multiple windows. You must initialize the global's callbacks and properties for each window instance.
+</Warning>
+
+## Structs
+
+Define named data structures with the `struct` keyword:
+
+```slint
+export struct Player {
+    name: string,
+    score: int,
+}
+
+export component Example {
+    in-out property<Player> player: { name: "Foo", score: 100 };
+}
+```
+
+Struct fields use comma separation. A trailing comma is allowed.
+
+### Anonymous structs
+
+For one-off data shapes, use anonymous struct syntax inline:
+
+```slint
+export component Example {
+    in-out property<{name: string, score: int}> player: { name: "Foo", score: 100 };
+}
+```
+
+## Enums
+
+Define an enumeration with the `enum` keyword:
+
+```slint
+export enum CardSuit { clubs, diamonds, hearts, spade }
+
+export component Example {
+    in-out property<CardSuit> card: spade;
+    out property<bool> is-clubs: card == CardSuit.clubs;
+}
+```
+
+Reference enum values as `EnumName.value`. In binding contexts where the type is already known, you can omit the enum name:
+
+```slint
+in-out property<CardSuit> card: spade; // CardSuit.spade inferred
+```
+
+The default value of an enum is always the first declared value.
+
+## Repetition with for
+
+Use `for`-`in` to instantiate elements from a collection:
+
+```slint
+// Repeat from an integer (creates 3 rectangles)
+export component Example inherits Window {
+    preferred-width: 300px;
+    preferred-height: 100px;
+    for my-color[index] in [ #e11, #1a2, #23d ] : Rectangle {
+        height: 100px;
+        width: 60px;
+        x: self.width * index;
+        background: my-color;
+    }
+}
+```
+
+The `index` variable is optional. Both the loop variable and index can be used inside the element body.
+
+### Repeating from a model property
+
+```slint
+export component Example inherits Window {
+    preferred-width: 50px;
+    preferred-height: 50px;
+
+    in property <[{foo: string, col: color}]> model: [
+        {foo: "abc", col: #f00 },
+        {foo: "def", col: #00f },
+    ];
+
+    VerticalLayout {
+        for data in root.model: my-repeated-text := Text {
+            color: data.col;
+            text: data.foo;
+        }
+    }
+}
+```
+
+### Arrays
+
+Declare array properties with `[ElementType]`:
+
+```slint
+export component Example {
+    in-out property<[int]> list-of-int: [1, 2, 3];
+    in-out property<[{a: int, b: string}]> list-of-structs: [
+        { a: 1, b: "hello" },
+        { a: 2, b: "world" },
+    ];
+
+    out property <int> list-len: list-of-int.length;
+    out property <int> first-int: list-of-int[0];
+}
+```
+
+Array operations:
+- `.length` — returns the number of elements
+- `[index]` — accesses an element (out-of-bounds returns the default value for the type)
+
+## Conditional elements with if
+
+The `if` construct instantiates an element only when a condition is true:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 50px;
+    preferred-height: 50px;
+    if area.pressed : Rectangle { background: blue; }
+    if !area.pressed : Rectangle { background: red; }
+    area := TouchArea {}
+}
+```
+
+Only one of the two rectangles exists at a time, depending on `area.pressed`.

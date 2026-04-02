@@ -1,0 +1,107 @@
+---
+title: "Introduction"
+description: "Slint is an open-source declarative GUI toolkit for building native user interfaces on embedded systems, desktops, and mobile platforms."
+---
+
+Slint is an open-source declarative GUI toolkit for building native user interfaces across embedded systems, desktops, and mobile platforms. You write your UI once in `.slint`, a purpose-built markup language, and connect it to business logic written in Rust, C++, JavaScript, or Python.
+
+## Design goals
+
+The name *Slint* reflects the four principles that guide the framework:
+
+**Scalable** — Slint supports responsive UI design, cross-platform use across operating systems and processor architectures, and multiple programming languages.
+
+**Lightweight** — Slint requires minimal memory and processing power while delivering a smooth, smartphone-like experience on any device, including microcontrollers.
+
+**Intuitive** — Designers and developers stay productive while building UIs. The declarative language is straightforward to learn, and the APIs are consistent regardless of which host language you use.
+
+**Native** — UIs built with Slint match end-user expectations of a native application on every platform — desktop, mobile, web, or embedded. The UI is compiled to machine code with full access to OS APIs, CPU and GPU cores, and peripheral hardware.
+
+## How it works
+
+An application is composed of two parts:
+
+1. **The `.slint` file** — describes the visual structure and behavior of the UI using a declarative markup language.
+2. **The host language** — implements business logic in Rust, C++, JavaScript, or Python and connects to the UI via generated bindings.
+
+```slint
+export component HelloWorld inherits Window {
+    width: 400px;
+    height: 400px;
+
+    Text {
+        y: parent.width / 2;
+        x: parent.x + 200px;
+        text: "Hello, world";
+        color: blue;
+    }
+}
+```
+
+### Compiler
+
+`.slint` files are compiled ahead of time. The compiler runs through the standard phases of lexing, parsing, optimization, and code generation. It produces a C++ header file, Rust source code, or an interpreter module for dynamic languages. Expressions in `.slint` are pure functions, allowing the compiler to inline properties and eliminate constants.
+
+### Runtime
+
+The runtime engine supports the property and binding system declared in `.slint`. Components, elements, and properties are laid out in a single contiguous memory region to minimize allocations and improve cache locality.
+
+### Rendering backends
+
+Rendering backends and styles are selected at compile time:
+
+| Backend | Description |
+|---------|-------------|
+| `femtovg` | OpenGL ES 2.0 — the default on most desktop and embedded targets |
+| `skia` | [Skia](https://skia.org) — high-quality 2D graphics for demanding UIs |
+| `software` | CPU-only — no GPU dependency, suitable for headless or constrained environments |
+
+When Qt is installed, a `qt` style becomes available, using Qt's `QStyle` to achieve native-looking widgets.
+
+## Language integrations
+
+Slint provides first-class bindings for four host languages:
+
+| Language | Package | Status |
+|----------|---------|--------|
+| Rust | [`slint`](https://crates.io/crates/slint) on crates.io | Stable |
+| C++ | CMake via `FetchContent` | Stable |
+| JavaScript / Node.js | [`slint-ui`](https://www.npmjs.com/package/slint-ui) on npm | Beta |
+| Python | [`slint`](https://pypi.org/project/slint/) on PyPI | Beta |
+
+## Tooling
+
+- **LSP server** — auto-complete and live preview in your editor via the Language Server Protocol.
+- **VS Code extension** — bundled LSP and live preview available from the VS Code Marketplace.
+- **`slint-viewer`** — a standalone viewer for `.slint` files with `--auto-reload` for rapid iteration.
+- **SlintPad** — an [online playground](https://slintpad.com/) to try Slint without installing anything.
+- **Figma plugin** — import designs from Figma directly into Slint.
+
+## Licensing
+
+You can use Slint under any of the following licenses:
+
+| License | Use case |
+|---------|----------|
+| **Royalty-free** (desktop/mobile/web) | Build proprietary desktop, mobile, or web applications for free |
+| **GNU GPLv3** | Build open-source applications on any platform for free |
+| **Paid commercial** | Build proprietary embedded, desktop, mobile, or web applications |
+
+See the [Slint pricing page](https://slint.dev/pricing.html) for details.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get a Slint project running in minutes with your language of choice.
+  </Card>
+  <Card title="Memory Game Tutorial" icon="gamepad-2" href="/tutorial">
+    Build a complete memory card game step by step.
+  </Card>
+  <Card title="Rust integration" icon="wrench" href="/integrations/rust">
+    Rust API reference and advanced usage.
+  </Card>
+  <Card title="Language reference" icon="book" href="/reference/overview">
+    Full reference for the Slint markup language.
+  </Card>
+</CardGroup>

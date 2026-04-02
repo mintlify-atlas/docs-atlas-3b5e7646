@@ -1,0 +1,251 @@
+---
+title: "Keyboard Input"
+description: "Handle keyboard input in Slint using FocusScope, KeyBinding, key-pressed and key-released callbacks, KeyEvent properties, modifier flags, and the Key namespace."
+---
+
+To handle keyboard input in Slint, use `FocusScope` elements with `KeyBinding` children for declarative shortcuts, or handle raw key events via `key-pressed` and `key-released` callbacks. Keyboard events are delivered as `KeyEvent` structures.
+
+## FocusScope
+
+`FocusScope` receives keyboard events when it (or a descendant) has focus. Use it to handle shortcuts and raw key presses.
+
+```slint
+export component Example inherits Window {
+    width: 100px;
+    height: 100px;
+    forward-focus: my-key-handler;
+
+    my-key-handler := FocusScope {
+        key-pressed(event) => {
+            debug(event.text);
+            if (event.modifiers.control) {
+                debug("Control was held");
+            }
+            if (event.text == Key.Escape) {
+                debug("Escape pressed");
+            }
+            accept
+        }
+
+        KeyBinding {
+            keys: @keys(Control + X);
+            activated => { debug("Control+X pressed"); }
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `has-focus` | `bool` (out) | — | `true` when this element has keyboard focus |
+| `enabled` | `bool` | `true` | When `false`, the scope won't accept focus by any means |
+| `focus-on-click` | `bool` | `true` | If `true`, clicking focuses this element |
+| `focus-on-tab-navigation` | `bool` | `true` | If `true`, Tab key can focus this element |
+
+### Functions
+
+- `focus()` — transfer keyboard focus to this `FocusScope`
+- `clear-focus()` — remove focus from this `FocusScope` if it is currently focused
+
+### Callbacks
+
+| Callback | Signature | Description |
+|----------|-----------|-------------|
+| `key-pressed` | `(event: KeyEvent) -> EventResult` | Fires when a key is pressed |
+| `key-released` | `(event: KeyEvent) -> EventResult` | Fires when a key is released |
+| `capture-key-pressed` | `(event: KeyEvent) -> EventResult` | Intercepts a key press before it reaches the focused element |
+| `capture-key-released` | `(event: KeyEvent) -> EventResult` | Intercepts a key release before it reaches the focused element |
+| `focus-gained` | `(reason: FocusReason)` | Fires when focus is gained |
+| `focus-lost` | `(reason: FocusReason)` | Fires when focus is lost |
+| `focus-changed-event` | `(reason: FocusReason)` | Fires on any focus change |
+
+Return `accept` from a key callback to mark the event as handled; return `reject` to pass it to the parent element.
+
+## KeyEvent structure
+
+`KeyEvent` is passed to `key-pressed` and `key-released` callbacks:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `text` | `string` | Unicode representation of the key |
+| `modifiers` | `KeyboardModifiers` | Active modifier keys at the time of the event |
+| `repeat` | `bool` | `true` for repeated press events (key held down); always `false` on release |
+| `key` | `keys` | The logical key matched against the current keyboard layout |
+
+### KeyboardModifiers fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `shift` | `bool` | Shift key is held |
+| `control` | `bool` | Control key (Cmd on macOS) is held |
+| `alt` | `bool` | Alt/Option key is held |
+| `meta` | `bool` | Meta key (Win/Ctrl on macOS) is held |
+
+## KeyBinding element
+
+Place `KeyBinding` elements inside a `FocusScope` to declare keyboard shortcuts declaratively. Key bindings use **logical keys** — based on the character a key produces on the current layout, not physical key positions.
+
+```slint
+export component Example inherits Window {
+    forward-focus: scope;
+
+    scope := FocusScope {
+        KeyBinding {
+            keys: @keys(Control + S);
+            activated => { debug("Save"); }
+        }
+        KeyBinding {
+            keys: @keys(Control + Z);
+            activated => { debug("Undo"); }
+        }
+        Text {
+            text: scope.has-focus ? "Press Ctrl+S or Ctrl+Z" : "Click to focus";
+        }
+    }
+}
+```
+
+### KeyBinding properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `keys` | `keys` | — | The key combination, built with the `@keys(...)` macro |
+| `enabled` | `bool` | `true` | When `false`, the binding is inactive and never fires |
+
+### KeyBinding callbacks
+
+- `activated()` — fired when a matching key event is received
+
+## @keys macro
+
+The `@keys(...)` macro constructs a `keys` value from a key name (from the `Key` namespace) and optional modifiers:
+
+```slint
+@keys(Control + S)
+@keys(Control + Shift + Z)
+@keys(Alt + F4)
+```
+
+Available modifiers:
+
+| Modifier | macOS | Windows/Linux |
+|----------|-------|---------------|
+| `Control` | ⌘ Command | Ctrl |
+| `Meta` | ⌃ Control | Windows key |
+| `Shift` | ⇧ Shift | Shift |
+| `Alt` | ⌥ Option | Alt |
+
+<Note>
+Key bindings automatically adapt to different keyboard layouts. `@keys(Control + Z)` fires when the user presses the key that produces `z` on their layout, regardless of physical key position.
+</Note>
+
+### Advanced key bindings
+
+For keys outside the `Key` namespace, use a string literal inside `@keys`:
+
+```slint
+KeyBinding {
+    keys: @keys(Control + "ä");
+    activated => { debug("Custom key"); }
+}
+```
+
+When using string literals, layout adaptation is not automatic. To handle cases where `Shift` or `Alt` changes the key's character, mark those modifiers as optional:
+
+```slint
+// Fires on any keyboard layout that can produce €
+@keys(Control + Shift? + Alt? + "€")
+```
+
+## Key namespace
+
+The `Key` namespace contains constants for well-known non-printable keys. Alphabetic keys (`Key.A`–`Key.Z`) represent lowercase characters.
+
+Common keys:
+
+| Constant | Description |
+|----------|-------------|
+| `Key.Backspace` | Backspace |
+| `Key.Tab` | Tab |
+| `Key.Return` / `Key.Enter` | Enter / Return |
+| `Key.Escape` | Escape |
+| `Key.Delete` | Delete |
+| `Key.Space` | Space bar |
+| `Key.UpArrow` | Up arrow |
+| `Key.DownArrow` | Down arrow |
+| `Key.LeftArrow` | Left arrow |
+| `Key.RightArrow` | Right arrow |
+| `Key.Home` | Home |
+| `Key.End` | End |
+| `Key.PageUp` | Page Up |
+| `Key.PageDown` | Page Down |
+| `Key.F1`–`Key.F24` | Function keys |
+| `Key.A`–`Key.Z` | Alphabetic keys (lowercase) |
+| `Key.Plus`, `Key.Minus`, etc. | Symbol keys |
+
+## TextInput
+
+`TextInput` is a low-level text editing element. For most cases, use `LineEdit` or `TextEdit` from the `std-widgets` library instead.
+
+```slint
+export component Example inherits Window {
+    width: 270px;
+    height: 40px;
+    Rectangle {
+        clip: true;
+        TextInput {
+            text: "Edit me";
+            width: max(parent.width, self.preferred-width);
+            vertical-alignment: center;
+        }
+    }
+}
+```
+
+### Key properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `text` | `string` (in-out) | `""` | The editable text |
+| `has-focus` | `bool` (out) | — | `true` when focused and receiving key events |
+| `input-type` | `enum InputType` | `text` | Controls input mode (e.g., `password`) |
+| `single-line` | `bool` | `true` | Forces text onto a single line |
+| `read-only` | `bool` | `false` | Disables keyboard/mouse editing; selection still works |
+| `wrap` | `enum TextWrap` | `no-wrap` | Wrapping mode (for multi-line) |
+| `selection-background-color` | `color` | — | Highlight color for selected text |
+| `selection-foreground-color` | `color` | — | Text color in selection |
+
+### Functions
+
+- `focus()` / `clear-focus()` — manage focus
+- `select-all()` — select all text
+- `clear-selection()` — clear the selection
+- `set-selection-offsets(start, end)` — select text by UTF-8 byte offsets
+- `copy()` / `cut()` / `paste()` — clipboard operations
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `accepted()` | Fired when Enter is pressed |
+| `edited()` | Fired when the user modifies the text |
+| `cursor-position-changed(position: Point)` | Fired when the cursor moves |
+| `key-pressed(event: KeyEvent) -> EventResult` | Pre-handle key presses |
+| `key-released(event: KeyEvent) -> EventResult` | Pre-handle key releases |
+
+## Tab focus order
+
+Use `forward-focus` on any element to specify which `FocusScope` or `TextInput` should receive focus when the element is clicked or when focus is programmatically transferred:
+
+```slint
+export component Example inherits Window {
+    forward-focus: first-input;
+
+    first-input := TextInput { text: "First"; }
+    second-input := TextInput { text: "Second"; }
+}
+```
+
+Tab and Shift+Tab navigate between focusable elements in document order.

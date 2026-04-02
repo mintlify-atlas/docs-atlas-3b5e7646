@@ -1,0 +1,300 @@
+---
+title: "View Widgets"
+description: "Scrollable containers and data display widgets in std-widgets.slint: ListView, StandardListView, StandardTableView, ScrollView, and TabWidget."
+---
+
+Import view widgets from `"std-widgets.slint"`:
+
+```slint
+import {
+    ListView, StandardListView, StandardTableView,
+    ScrollView, TabWidget
+} from "std-widgets.slint";
+```
+
+<AccordionGroup>
+
+<Accordion title="ScrollView">
+
+A container with scrollbars. The content is placed inside a viewport that can be larger than the visible area. Scrollbars appear when `viewport-width` or `viewport-height` exceeds the visible size.
+
+If the `ScrollView` contains a layout, its `viewport-width` and `viewport-height` default to the layout's minimum size.
+
+```slint
+import { ScrollView } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+
+    ScrollView {
+        viewport-width: 400px;
+        viewport-height: 400px;
+
+        Rectangle {
+            width: 40px; height: 40px;
+            x: 350px; y: 20px;
+            background: blue;
+        }
+        Rectangle {
+            width: 40px; height: 40px;
+            x: 200px; y: 180px;
+            background: red;
+        }
+        Rectangle {
+            width: 40px; height: 40px;
+            x: 30px; y: 280px;
+            background: green;
+        }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `viewport-width` | `length` | — | Total width of the scrollable content |
+| `viewport-height` | `length` | — | Total height of the scrollable content |
+| `viewport-x` | `length` | `0` | Horizontal scroll offset (usually negative or zero) |
+| `viewport-y` | `length` | `0` | Vertical scroll offset (usually negative or zero) |
+| `visible-width` | `length` | — | Read-only; visible area width excluding the scrollbar |
+| `visible-height` | `length` | — | Read-only; visible area height excluding the scrollbar |
+| `vertical-scrollbar-policy` | `ScrollBarPolicy` | `as-needed` | When to show the vertical scrollbar |
+| `horizontal-scrollbar-policy` | `ScrollBarPolicy` | `as-needed` | When to show the horizontal scrollbar |
+| `mouse-drag-pan-enabled` | `bool` | `true` (Material), `false` (others) | Allow scrolling by dragging with the mouse |
+| `enabled` | `bool` | `true` | Render the frame as enabled or disabled |
+| `has-focus` | `bool` | `false` | Render the frame as focused or unfocused |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `scrolled()` | Invoked when `viewport-x` or `viewport-y` is changed by user interaction |
+
+</Accordion>
+
+<Accordion title="ListView">
+
+A `ListView` is like a `ScrollView` but is designed for use with a `for` element. Items are instantiated lazily — only visible items exist in memory.
+
+```slint
+import { ListView, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+
+    VerticalBox {
+        ListView {
+            for item in [
+                { text: "Apples",  color: #e74c3c },
+                { text: "Bananas", color: #f1c40f },
+                { text: "Grapes",  color: #8e44ad },
+                { text: "Oranges", color: #e67e22 },
+                { text: "Limes",   color: #27ae60 },
+            ] : Rectangle {
+                height: 36px;
+                width: parent.width;
+                background: #f8f8f8;
+
+                Text {
+                    x: 8px;
+                    text: item.text;
+                    color: item.color;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+```
+
+<Note>
+`ListView` supports the same properties and callbacks as `ScrollView`.
+</Note>
+
+### Properties
+
+Same as `ScrollView` — see the `ScrollView` entry above.
+
+### Callbacks
+
+Same as `ScrollView` — see the `ScrollView` entry above.
+
+</Accordion>
+
+<Accordion title="StandardListView">
+
+A `ListView` with a built-in delegate. The `model` property accepts an array of `StandardListViewItem` structs (each with a `text` field). Use `current-item` to track selection.
+
+```slint
+import { StandardListView, VerticalBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+
+    VerticalBox {
+        StandardListView {
+            model: [
+                { text: "Apples" },
+                { text: "Bananas" },
+                { text: "Grapes" },
+                { text: "Oranges" },
+            ];
+            current-item: 0;
+            current-item-changed(index) => {
+                debug("Selected index: ", index);
+            }
+        }
+    }
+}
+```
+
+### Properties
+
+Inherits all properties from `ListView` / `ScrollView`, plus:
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `model` | `[StandardListViewItem]` | `[]` | The list of items; each item has a `text: string` field |
+| `current-item` | `int` | `-1` | Index of the selected item; `-1` means no selection |
+
+### Functions
+
+| Function | Description |
+|----------|-------------|
+| `set-current-item(int)` | Select an item by index and scroll it into view |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `current-item-changed(int)` | Invoked when the user changes the selection |
+| `item-pointer-event(int, PointerEvent, Point)` | Invoked on any mouse event; arguments are item index, event, and pointer position |
+
+</Accordion>
+
+<Accordion title="StandardTableView">
+
+A table with sortable column headers. Columns are defined as `TableColumn` structs; rows are arrays of `StandardListViewItem` arrays.
+
+```slint
+import { StandardTableView } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 400px;
+    height: 300px;
+
+    StandardTableView {
+        columns: [
+            { title: "Name" },
+            { title: "Size" },
+            { title: "Modified" },
+        ];
+        rows: [
+            [{ text: "document.pdf" }, { text: "1.2 MB" }, { text: "Today" }],
+            [{ text: "photo.jpg" },    { text: "3.4 MB" }, { text: "Yesterday" }],
+            [{ text: "notes.txt" },    { text: "12 KB" },  { text: "Last week" }],
+        ];
+        current-row-changed(index) => {
+            debug("Selected row: ", index);
+        }
+        sort-ascending(column) => {
+            debug("Sort ascending by column: ", column);
+        }
+        sort-descending(column) => {
+            debug("Sort descending by column: ", column);
+        }
+    }
+}
+```
+
+### Properties
+
+Inherits all properties from `ListView` / `ScrollView`, plus:
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `columns` | `[TableColumn]` | `[]` | Column definitions; each has at minimum a `title: string` field |
+| `rows` | `[[StandardListViewItem]]` | `[]` | Table data; each row is an array of items aligned to `columns` |
+| `current-row` | `int` | `-1` | Index of the selected row; `-1` means no selection |
+| `current-sort-column` | `int` | `-1` | Read-only; index of the currently sorted column, or `-1` |
+
+### Functions
+
+| Function | Description |
+|----------|-------------|
+| `set-current-row(int)` | Select a row by index and scroll it into view |
+
+### Callbacks
+
+| Callback | Description |
+|----------|-------------|
+| `current-row-changed(int)` | Invoked when the user changes the selected row |
+| `sort-ascending(int)` | Invoked when the user clicks a column header to sort ascending; argument is the column index |
+| `sort-descending(int)` | Invoked when the user clicks a column header to sort descending; argument is the column index |
+| `row-pointer-event(int, PointerEvent, Point)` | Invoked on any mouse event on a row |
+
+</Accordion>
+
+<Accordion title="TabWidget">
+
+A container that shows one `Tab` child at a time. Only `Tab` elements may be direct children of `TabWidget`.
+
+```slint
+import { TabWidget } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 300px;
+    height: 200px;
+
+    TabWidget {
+        Tab {
+            title: "General";
+            Rectangle { background: #f0f0f0; }
+        }
+        Tab {
+            title: "Advanced";
+            Rectangle { background: #e0e0f0; }
+        }
+        Tab {
+            title: "About";
+            Rectangle { background: #f0e0e0; }
+        }
+    }
+}
+```
+
+**Vertical tab bar:**
+
+```slint
+TabWidget {
+    orientation: Orientation.vertical;
+
+    Tab { title: "Section 1"; /* content */ }
+    Tab { title: "Section 2"; /* content */ }
+}
+```
+
+<Note>
+The `orientation` property must be a constant expression — it cannot be bound to a variable.
+</Note>
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `current-index` | `int` | `0` | Index of the currently visible tab |
+| `orientation` | `Orientation` | `horizontal` | Position of the tab bar: `horizontal` (top) or `vertical` (left). Must be a constant. |
+
+### Tab element properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `title` | `string` | `""` | Text label shown on the tab |
+
+</Accordion>
+
+</AccordionGroup>

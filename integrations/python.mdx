@@ -1,0 +1,341 @@
+---
+title: "Python Integration"
+description: "Use Slint from Python with the slint package. Covers installation, load_file, the auto-loader, properties, callbacks, models, globals, async support, and a complete example."
+---
+
+<Warning>
+The Python integration is currently in **beta**. The API is mostly stable but may be subject to further changes. Any changes are documented in the changelog.
+</Warning>
+
+The `slint` Python package lets you build native desktop applications from Python. `.slint` files are compiled at runtime when your application starts.
+
+## Installation
+
+<Tabs>
+  <Tab title="uv">
+    ```bash
+    uv add slint
+    ```
+  </Tab>
+  <Tab title="pip">
+    ```bash
+    pip install slint
+    ```
+  </Tab>
+</Tabs>
+
+Pre-built binary wheels are available for macOS, Windows, and Linux on common architectures. On unsupported platforms, `pip` or `uv` will build Slint from source, which requires a Rust toolchain.
+
+## Loading a .slint file
+
+There are two ways to load a `.slint` file in Python.
+
+### load_file()
+
+`slint.load_file()` compiles and loads a `.slint` file and returns a `SimpleNamespace` containing classes for each exported `Window` component:
+
+```python
+import slint
+
+components = slint.load_file("app-window.slint")
+window = components.AppWindow()
+window.run()
+```
+
+### Auto-loader (slint.loader)
+
+`slint.loader` lazily loads `.slint` files found in `sys.path`. Attribute lookups on `slint.loader` map to file names (dashes and underscores are interchangeable):
+
+```python
+import slint
+
+# Loads "app-window.slint" or "app_window.slint" from sys.path
+window = slint.loader.app_window.AppWindow()
+window.run()
+```
+
+Subdirectories are supported as nested attribute accesses:
+
+```python
+window = slint.loader.ui.app_window.AppWindow()
+```
+
+## Accessing properties
+
+Properties declared as `out` or `in-out` in the `.slint` file are exposed as Python attributes. Dashes in names are replaced by underscores.
+
+```slint
+// app-window.slint
+export component AppWindow inherits Window {
+    in-out property <int> counter: 0;
+    in-out property <string> title: "Hello";
+}
+```
+
+```python
+window = slint.loader.app_window.AppWindow()
+
+# Read a property
+print(window.counter)    # 0
+
+# Write a property
+window.counter = 42
+window.title = "World"
+```
+
+## Setting and invoking callbacks
+
+Callbacks declared in `.slint` files are exposed as callable properties. Assign a Python callable to register a handler, or call the property to invoke the callback.
+
+```slint
+// my-component.slint
+export component MyComponent inherits Window {
+    callback clicked();
+    callback item-selected(string);
+}
+```
+
+```python
+component = slint.loader.my_component.MyComponent()
+
+# Register a handler
+def on_clicked():
+    print("clicked!")
+
+component.clicked = on_clicked
+
+# Register with a lambda
+component.item_selected = lambda name: print("Selected:", name)
+
+# Invoke a callback programmatically
+component.clicked()
+component.item_selected("option-a")
+```
+
+### Using the @slint.callback decorator
+
+When subclassing a component, use the `@slint.callback` decorator to bind methods as callback handlers:
+
+```python
+import slint
+
+class App(slint.loader.app_window.AppWindow):
+    @slint.callback
+    def request_increase_value(self):
+        self.counter = self.counter + 1
+
+app = App()
+app.run()
+```
+
+The decorator accepts a `name` argument if the method name differs from the callback name in the `.slint` file, and a `global_name` argument to bind to a callback inside a global singleton:
+
+```python
+class App(slint.loader.app_window.AppWindow):
+    @slint.callback(name="request-increase-value")
+    def on_increment(self):
+        self.counter += 1
+
+    @slint.callback(global_name="AppState")
+    def reset(self):
+        self.counter = 0
+```
+
+## Global singletons
+
+Global singletons exported from the `.slint` file are accessible as attributes on the component instance, named after the global (dashes replaced by underscores):
+
+```slint
+// app.slint
+export global AppState {
+    in-out property <int> brightness: 100;
+    callback reset();
+}
+
+export component AppWindow inherits Window { /* ... */ }
+```
+
+```python
+window = slint.loader.app.AppWindow()
+
+# Read and write global properties
+print(window.AppState.brightness)   # 100
+window.AppState.brightness = 80
+
+# Register a callback on the global
+window.AppState.reset = lambda: setattr(window.AppState, "brightness", 100)
+```
+
+<Note>
+Global singletons are instantiated once per component. If you export multiple components from the same file, each instance has its own associated globals.
+</Note>
+
+## Models
+
+Array-typed properties in `.slint` are backed by `slint.Model` subclasses. Use `slint.ListModel` for the common case:
+
+```python
+import slint
+
+component.items = slint.ListModel([1, 2, 3])
+
+# Mutate the model — the view updates automatically
+component.items.append(4)
+del component.items[0]
+```
+
+### Custom models
+
+Subclass `slint.Model` to implement a custom data source:
+
+```python
+import slint
+
+class MyModel(slint.Model):
+    def __init__(self, data):
+        super().__init__()
+        self._data = list(data)
+
+    def row_count(self):
+        return len(self._data)
+
+    def row_data(self, row):
+        return self._data[row]
+
+    def set_row_data(self, row, data):
+        self._data[row] = data
+        self.notify_row_changed(row)
+
+    def append(self, item):
+        row = len(self._data)
+        self._data.append(item)
+        self.notify_row_added(row, 1)
+
+    def remove(self, row, count=1):
+        del self._data[row:row + count]
+        self.notify_row_removed(row, count)
+```
+
+## Type mappings
+
+| `.slint` type | Python type | Notes |
+|---|---|---|
+| `int` | `int` | |
+| `float` | `float` | |
+| `string` | `str` | |
+| `color` | `slint.Color` | |
+| `brush` | `slint.Brush` | |
+| `image` | `slint.Image` | |
+| `length` | `float` | Logical pixels |
+| `duration` | `float` | Milliseconds |
+| `angle` | `float` | Degrees |
+| struct | `dict` / data class | Reading returns a data class; writing accepts a dict or a data class |
+| array | `slint.Model` | Use `slint.ListModel` for a simple list |
+| enumeration | `enum.Enum` subclass | |
+
+## Running the event loop
+
+```python
+# Convenience: runs the event loop until the window is closed
+window.run()
+
+# Manual: show without blocking, then run the loop separately
+window.show()
+slint.run_event_loop()
+
+# Quit the event loop from code
+slint.quit_event_loop()
+```
+
+## Async support
+
+Slint's event loop is a full asyncio event loop. Pass a coroutine to `slint.run_event_loop()` to run async code alongside the UI:
+
+```python
+import slint
+import asyncio
+import aiohttp
+
+class App(slint.loader.app_window.AppWindow):
+    @slint.callback
+    def request_increase_value(self):
+        self.counter += 1
+
+async def fetch_initial_count():
+    async with aiohttp.ClientSession() as session:
+        async with session.get("https://api.example.com/count") as resp:
+            data = await resp.json()
+            return data["count"]
+
+async def main():
+    app = App()
+    app.counter = await fetch_initial_count()
+    app.show()
+
+slint.run_event_loop(main())
+```
+
+<Note>
+Pipes and subprocesses in asyncio are only supported on Unix-like platforms.
+</Note>
+
+## Type hints and stubs
+
+Generate typed `.py` stub files for your `.slint` components using the `slint-compiler` tool. This enables IDE autocompletion and static analysis with mypy or similar tools:
+
+```bash
+uvx slint-compiler -f python -o app_window.py app-window.slint
+```
+
+Use the generated file instead of `slint.loader`:
+
+```python
+import slint
+import app_window  # generated stub
+
+class App(app_window.AppWindow):
+    @slint.callback
+    def request_increase_value(self):
+        self.counter += 1
+
+App().run()
+```
+
+## Complete example
+
+**`app-window.slint`**:
+```slint
+import { Button, VerticalBox } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    title: "Counter";
+
+    in-out property <int> counter: 0;
+    callback request-increase-value();
+
+    VerticalBox {
+        Text {
+            text: "Counter: \{root.counter}";
+            font-size: 24px;
+            horizontal-alignment: center;
+        }
+        Button {
+            text: "Increase value";
+            clicked => { root.request-increase-value(); }
+        }
+    }
+}
+```
+
+**`main.py`**:
+```python
+import slint
+
+class App(slint.loader.app_window.AppWindow):
+    @slint.callback
+    def request_increase_value(self):
+        self.counter = self.counter + 1
+
+app = App()
+app.run()
+```

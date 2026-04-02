@@ -1,0 +1,166 @@
+---
+title: "Layouts"
+description: "HorizontalLayout, VerticalLayout, and GridLayout in Slint — with spacing, padding, alignment, and row/column span properties."
+---
+
+Slint provides three built-in layout elements that arrange children automatically, computing sizes from minimum/maximum constraints and stretch factors. Elements inside a layout do not need to set explicit `x`/`y` positions.
+
+## HorizontalLayout
+
+Places children side by side from left to right. Elements with a fixed `width` use that value; others are sized by the layout using their min/max width constraints and `horizontal-stretch` factor.
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 100px;
+    HorizontalLayout {
+        spacing: 5px;
+        Rectangle { background: red; width: 10px; }          // fixed width
+        Rectangle { background: blue; min-width: 10px; }     // flexible, min 10px
+        Rectangle { background: yellow; horizontal-stretch: 1; } // takes 1/3 of remaining space
+        Rectangle { background: green; horizontal-stretch: 2; }  // takes 2/3 of remaining space
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `spacing` | `length` | Distance between child elements |
+| `padding` | `length` | Uniform padding on all sides |
+| `padding-left` | `length` | Left padding |
+| `padding-right` | `length` | Right padding |
+| `padding-top` | `length` | Top padding |
+| `padding-bottom` | `length` | Bottom padding |
+| `alignment` | `enum LayoutAlignment` | Alignment of children along the main axis |
+
+### LayoutAlignment enum
+
+The `alignment` property accepts the following values (matching CSS flexbox semantics):
+
+| Value | Behavior |
+|-------|----------|
+| `stretch` | Children fill the available space (default) |
+| `center` | Children centered with equal space on both ends |
+| `start` | Children packed at the start |
+| `end` | Children packed at the end |
+| `space-between` | Equal space between children, none at edges |
+| `space-around` | Equal space around each child |
+
+## VerticalLayout
+
+Places children from top to bottom. Identical to `HorizontalLayout` but along the vertical axis.
+
+```slint
+export component Example inherits Window {
+    width: 100px;
+    height: 200px;
+    VerticalLayout {
+        spacing: 5px;
+        Rectangle { background: red; height: 20px; }
+        Rectangle { background: blue; min-height: 10px; }
+        Rectangle { background: yellow; vertical-stretch: 1; }
+        Rectangle { background: green; vertical-stretch: 2; }
+    }
+}
+```
+
+### Properties
+
+Same as `HorizontalLayout`: `spacing`, `padding`, `padding-left`, `padding-right`, `padding-top`, `padding-bottom`, and `alignment`.
+
+## GridLayout
+
+Places children on a two-dimensional grid. Each cell stretches to fill its allocated space unless size constraints prevent it.
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+    GridLayout {
+        spacing: 5px;
+        Row {
+            Rectangle { background: red; }
+            Rectangle { background: blue; }
+        }
+        Row {
+            Rectangle { background: yellow; }
+            Rectangle { background: green; }
+        }
+    }
+}
+```
+
+Rows can also be assigned using the `row` and `col` properties directly:
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 150px;
+    GridLayout {
+        Rectangle { background: red; }
+        Rectangle { background: blue; }
+        Rectangle { background: yellow; row: 1; }
+        Rectangle { background: green; }
+        Rectangle { background: black; col: 2; row: 0; }
+    }
+}
+```
+
+### Spacing and padding properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `spacing` | `length` | Distance between cells (both axes) |
+| `spacing-horizontal` | `length` | Horizontal spacing only |
+| `spacing-vertical` | `length` | Vertical spacing only |
+| `padding` | `length` | Uniform padding around the grid |
+| `padding-left` | `length` | Left padding |
+| `padding-right` | `length` | Right padding |
+| `padding-top` | `length` | Top padding |
+| `padding-bottom` | `length` | Bottom padding |
+
+### Cell properties
+
+Elements inside a `GridLayout` gain the following properties. Bindings to these properties must be compile-time constants.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `row` | `int` | auto | Row index. Resets column to 0 unless `col` is also set. |
+| `col` | `int` | auto | Column index. Use to skip columns or override sequential assignment. |
+| `rowspan` | `int` | `1` | Number of rows this cell spans |
+| `colspan` | `int` | `1` | Number of columns this cell spans |
+
+### Row element
+
+Wrap children in `Row` to assign row indices implicitly:
+
+```slint
+import { Button } from "std-widgets.slint";
+export component Example inherits Window {
+    width: 200px;
+    height: 100px;
+    GridLayout {
+        Row {
+            Button { col: 1; text: "Top Right"; }
+        }
+        Row {
+            Button { text: "Bottom Left"; }
+            Button { text: "Bottom Right"; }
+        }
+    }
+}
+```
+
+## Fixed vs flexible sizing
+
+Within any layout, element sizing follows this priority:
+
+1. **Fixed size** — if `width`/`height` is set explicitly, that size is used as-is
+2. **Min/max constraints** — `min-width`, `max-width`, `min-height`, `max-height` bound the flexible range
+3. **Stretch factor** — `horizontal-stretch` / `vertical-stretch` determines how remaining space is divided among flexible elements
+
+<Note>
+An element with `horizontal-stretch: 0` does not grow beyond its preferred size. Elements without a stretch value inherit a default from their content.
+</Note>

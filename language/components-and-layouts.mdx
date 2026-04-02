@@ -1,0 +1,336 @@
+---
+title: "Components and Layouts"
+description: "Define components, position elements explicitly, and use layout containers like HorizontalLayout, VerticalLayout, and GridLayout in Slint."
+---
+
+Components are the building blocks of Slint UIs. A component defines a reusable tree of elements with properties and behavior. Every `.slint` file must have at least one component as its root, and any component can be used as an element inside another.
+
+## Defining components
+
+Use the `component` keyword. To make a component available outside the file, prefix it with `export`:
+
+```slint
+export component MyButton inherits Rectangle {
+    in property <string> text;
+    Text {
+        text: root.text;
+    }
+}
+```
+
+The `inherits` keyword specifies the base element or component. All built-in properties of the base type are available on the component.
+
+### Using components as elements
+
+Once defined, use a component by its name just like a built-in element:
+
+```slint
+export component MyApp inherits Window {
+    preferred-width: 200px;
+    preferred-height: 100px;
+
+    MyButton {
+        x: 0;
+        y: 0;
+        text: "hello";
+    }
+    MyButton {
+        x: 50px;
+        y: 0;
+        text: "world";
+    }
+}
+```
+
+### Exporting and importing
+
+By default, all declarations are private. Use `export` to expose them:
+
+```slint
+// button.slint
+export component Button inherits Rectangle {
+    in property <string> text;
+    // ...
+}
+```
+
+```slint
+import { Button } from "./button.slint";
+
+export component App inherits Window {
+    Button { text: "Click me"; }
+}
+```
+
+You can also export under a different name:
+
+```slint
+export { Button as ColorButton }
+```
+
+Or re-export everything from another module:
+
+```slint
+export * from "other_module.slint";
+```
+
+## Core built-in elements
+
+<CardGroup cols={2}>
+  <Card title="Rectangle" icon="square">
+    A colored, bordered box. The most fundamental layout primitive. Defaults to filling its parent.
+  </Card>
+  <Card title="Text" icon="type">
+    Renders a string. Sized to its content by default. Key properties: `text`, `font-size`, `color`, `font-weight`.
+  </Card>
+  <Card title="Image" icon="image">
+    Displays an image loaded with `@image-url(...)`. Sized to its content by default.
+  </Card>
+  <Card title="TouchArea" icon="pointer">
+    An invisible input-capture area. Provides `clicked`, `pressed`, `mouse-x`, `mouse-y`, and `has-hover`. Defaults to filling its parent.
+  </Card>
+</CardGroup>
+
+Elements that default to **filling their parent** when they have no children include `Rectangle`, `TouchArea`, `FocusScope`, `Flickable`, `SwipeGestureHandler`, and `ScaleRotateGestureHandler`. Layouts also fill their parent.
+
+Elements that **size to content** (like `Text` and `Image`) use their content size unless you set `width`/`height` explicitly.
+
+## Explicit positioning
+
+Set `x`, `y`, `width`, and `height` to place elements manually. Coordinates are relative to the parent element:
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+
+    Rectangle {
+        x: 100px;
+        y: 70px;
+        width: parent.width - self.x;
+        height: parent.height - self.y;
+        background: blue;
+
+        Rectangle {
+            x: 10px;
+            y: 5px;
+            width: 50px;
+            height: 30px;
+            background: green;
+        }
+    }
+}
+```
+
+The outer blue rectangle has a size that tracks the window dimensions via a binding expression. The inner green rectangle has a fixed size.
+
+### Preferred size
+
+You can declare the preferred size of a component:
+
+```slint
+export component MyComponent {
+    preferred-width: 100%;
+    preferred-height: 100%;
+    // ...
+}
+```
+
+Other size constraints are set with `min-width`, `min-height`, `max-width`, and `max-height`.
+
+## Automatic layouts
+
+Slint provides three layout elements that compute child positions automatically.
+
+### HorizontalLayout and VerticalLayout
+
+Place children in a row or column. By default they stretch to fill available space:
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+    HorizontalLayout {
+        Rectangle { background: blue; min-width: 20px; }
+        Rectangle { background: yellow; min-width: 30px; }
+    }
+}
+```
+
+Restrict how elements are placed using the `alignment` property:
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+    HorizontalLayout {
+        alignment: start;
+        Rectangle { background: blue; min-width: 20px; }
+        Rectangle { background: yellow; min-width: 30px; }
+    }
+}
+```
+
+Available alignment values: `stretch` (default), `start`, `end`, `center`, `space-between`, `space-around`.
+
+### Nested layouts
+
+Layouts can be nested to build complex compositions:
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 200px;
+    HorizontalLayout {
+        Rectangle { background: green; width: 10px; }
+
+        VerticalLayout {
+            padding: 0px;
+            Rectangle { background: blue; height: 7px; }
+
+            Rectangle {
+                border-color: red; border-width: 2px;
+                HorizontalLayout {
+                    Rectangle { border-color: blue; border-width: 2px; }
+                    Rectangle { border-color: green; border-width: 2px; }
+                }
+            }
+        }
+    }
+}
+```
+
+### Layout spacing and padding
+
+All layout elements share these properties:
+
+| Property | Description |
+|----------|-------------|
+| `spacing` | Space between children |
+| `padding` | Space between children and the layout border |
+| `padding-left` | Left padding |
+| `padding-right` | Right padding |
+| `padding-top` | Top padding |
+| `padding-bottom` | Bottom padding |
+
+### Stretch factors
+
+When `alignment` is `stretch`, extra space is distributed proportionally to each element's `horizontal-stretch` or `vertical-stretch` value. A value of `0` means no stretching:
+
+```slint
+export component Example inherits Window {
+    width: 300px;
+    height: 50px;
+    HorizontalLayout {
+        Rectangle { background: navy; horizontal-stretch: 2; }
+        Rectangle { background: gray; }
+    }
+}
+```
+
+### GridLayout
+
+Place children in a grid using `Row` sub-elements or explicit `row`/`col` properties:
+
+<Tabs>
+  <Tab title="Using Row elements">
+    ```slint
+    export component Foo inherits Window {
+        width: 200px;
+        height: 200px;
+        GridLayout {
+            spacing: 5px;
+            Row {
+                Rectangle { background: red; }
+                Rectangle { background: blue; }
+            }
+            Row {
+                Rectangle { background: yellow; }
+                Rectangle { background: green; }
+            }
+        }
+    }
+    ```
+  </Tab>
+  <Tab title="Using row/col properties">
+    ```slint
+    export component Foo inherits Window {
+        width: 200px;
+        height: 150px;
+        GridLayout {
+            spacing: 0px;
+            Rectangle { background: red; }
+            Rectangle { background: blue; }
+            Rectangle { background: yellow; row: 1; }
+            Rectangle { background: green; }
+            Rectangle { background: black; col: 2; row: 0; }
+        }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+`row`, `col`, `rowspan`, and `colspan` values in a `GridLayout` must be statically known at compile time. Arithmetic expressions and `for`/`if` are not allowed directly inside a grid layout.
+</Note>
+
+### for in layouts
+
+`HorizontalLayout` and `VerticalLayout` support `for` and `if` expressions as children:
+
+```slint
+export component Example inherits Window {
+    width: 200px;
+    height: 50px;
+    HorizontalLayout {
+        Rectangle { background: green; }
+        for t in [ "Hello", "World", "!" ] : Text {
+            text: t;
+        }
+        Rectangle { background: blue; }
+    }
+}
+```
+
+## Container components with @children
+
+To build a component that wraps children supplied by its user, use `@children` to control where those children are inserted:
+
+```slint
+component BoxWithLabel inherits GridLayout {
+    Row {
+        Text { text: "label text here"; }
+    }
+    Row {
+        @children
+    }
+}
+
+export component MyApp inherits Window {
+    preferred-height: 100px;
+    BoxWithLabel {
+        Rectangle { background: blue; }
+        Rectangle { background: yellow; }
+    }
+}
+```
+
+The `Rectangle` elements passed to `BoxWithLabel` end up in the second row of the grid, below the label.
+
+## Relative sizes
+
+Use `%` as a shorthand for sizing relative to the parent's same property:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+    background: green;
+
+    Rectangle {
+        background: blue;
+        width: 50%;   // equivalent to parent.width * 50%
+        height: 50%;
+    }
+}
+```

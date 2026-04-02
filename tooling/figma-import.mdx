@@ -1,0 +1,144 @@
+---
+title: "Figma to Slint"
+description: "Use the Figma to Slint plugin to inspect design objects and export design tokens as .slint files for use in your Slint project."
+---
+
+The **Figma to Slint** plugin bridges Figma designs and Slint user interfaces. It has two primary functions:
+
+1. **Object inspection** — Select any object on the Figma canvas and view its properties (dimensions, colors, fonts, etc.) as a ready-to-use Slint code snippet.
+2. **Variable export** — Export design tokens (Figma variables for colors, numbers, strings, and booleans) directly into `.slint` files, with full support for Figma modes (e.g. light and dark themes).
+
+## Installation
+
+<Steps>
+  <Step title="Open the Figma Plugin Manager">
+    In Figma, go to **Main Menu > Plugins > Manage plugins**, or right-click on the canvas and select **Plugins**.
+  </Step>
+  <Step title="Search for the plugin">
+    Search for **Figma to Slint** and click **Run** or **Save** to add it to your workspace.
+  </Step>
+  <Step title="Open the plugin">
+    With a Figma file open, run the plugin from **Plugins > Figma to Slint**.
+  </Step>
+</Steps>
+
+## Inspecting objects
+
+With the plugin open, select any object on the Figma canvas. The plugin displays its properties formatted as a Slint code snippet.
+
+When **Use Figma Variables** is enabled, the snippet uses variable names instead of resolved values wherever a variable is assigned in Figma. This makes it straightforward to reference your design tokens in Slint code.
+
+## Exporting variables
+
+The variable export feature converts all Figma variables in the current file into `.slint` design token files.
+
+### Supported variable types
+
+| Figma variable type | Slint type |
+|---|---|
+| Color | `brush` |
+| Float | `length` |
+| String | `string` |
+| Boolean | `bool` |
+
+### Export options
+
+Click the **Export** button in the plugin UI and choose one of two formats:
+
+<Tabs>
+  <Tab title="Separate files per collection">
+    Creates one `.slint` file per Figma variable collection (e.g. `colors.slint`, `spacing.slint`). Cross-collection imports are added automatically.
+
+    Recommended for larger projects where collections map to distinct concerns.
+  </Tab>
+  <Tab title="Single design-tokens file">
+    Combines all collections into a single `design-tokens.slint` file. Simpler to integrate for smaller projects.
+  </Tab>
+</Tabs>
+
+The plugin also generates a `README.md` alongside the exported files summarizing which collections were exported, any renamed variables, and warnings.
+
+## Using the exported files
+
+<Steps>
+  <Step title="Place the files in your project">
+    Copy the generated `.slint` file(s) into your Slint project directory.
+  </Step>
+  <Step title="Import the tokens">
+    ```slint
+    // Separate files:
+    import { Colors } from "colors.slint";
+    import { Spacing } from "spacing.slint";
+
+    // Single file:
+    import { Colors, Spacing } from "design-tokens.slint";
+    ```
+  </Step>
+  <Step title="Use the tokens in components">
+    ```slint
+    MyComponent := Rectangle {
+        // Access current mode values via .current
+        background: Colors.current.background.primary;
+        // Access non-mode-dependent values directly
+        height: Spacing.medium;
+    }
+    ```
+  </Step>
+  <Step title="Switch modes at runtime">
+    For multi-mode collections, set `current-mode` on the imported global to switch between modes:
+    ```slint
+    // Set initial mode
+    init => {
+        Colors.current-mode = ColorsMode.dark;
+    }
+
+    // Toggle on user action
+    clicked => {
+        Colors.current-mode = (Colors.current-mode == ColorsMode.light)
+            ? ColorsMode.dark
+            : ColorsMode.light;
+    }
+    ```
+    All properties accessed via `Colors.current.*` update automatically.
+  </Step>
+</Steps>
+
+## Mode support
+
+For a Figma collection named `MyCollection` with modes `light` and `dark`, the exporter generates:
+
+- An enum `MyCollectionMode { light, dark }` for mode selection.
+- A struct `MyCollection-Scheme` representing the variable structure.
+- A struct `MyCollection-Scheme-Mode` holding one scheme instance per mode.
+- A global `my_collection` with:
+  - `mode` — a `MyCollection-Scheme-Mode` instance with resolved values for each mode.
+  - `current-mode` — an `in-out` property using the enum to control the active mode.
+  - `current` — an `out` property that returns the scheme for the active mode.
+
+## Naming conventions
+
+The plugin sanitizes Figma collection, variable, and mode names to produce valid Slint identifiers.
+
+- Figma uses `/` in variable names as a hierarchy separator (e.g. `colors/background/primary`). The exporter converts these into nested Slint structs, giving you dot-notation access: `colors.background.primary`.
+- Spaces and special characters (`&`, `+`, `:`, `-`, etc.) are converted to `-` in struct names and `_` in property names.
+- Names starting with a digit are prefixed with `_` or `m_`.
+- A variable named exactly `mode` at the root of a collection is renamed to `mode-var` to avoid a conflict with the generated `mode` property.
+
+**Example:** A variable named `Color & Shade (only #hex values)` in a collection named `Color Primitives` becomes `color-primitives.color_and_shade_only_hex_values`.
+
+## Limitations
+
+<AccordionGroup>
+  <Accordion title="Layout and component structure are not exported">
+    The plugin exports variable values and object property snippets, not full component trees or layout structures. You need to recreate the structure in Slint manually.
+  </Accordion>
+  <Accordion title="Only supported variable types are exported">
+    Only Color, Float, String, and Boolean Figma variables are exported. Other variable types or unsupported constructs are skipped and noted in the generated README.
+  </Accordion>
+  <Accordion title="Variable aliases must resolve to a concrete value">
+    The plugin resolves variable aliases automatically, but circular references or unresolvable aliases will be skipped.
+  </Accordion>
+  <Accordion title="Name conflicts after sanitization">
+    In rare cases, two distinct Figma names may sanitize to the same Slint identifier. The README generated during export will note any such conflicts.
+  </Accordion>
+</AccordionGroup>

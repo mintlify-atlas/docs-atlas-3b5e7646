@@ -1,122 +1,139 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Slint",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#040404",
+    "light": "#247cf4",
+    "dark": "#25436d"
   },
   "favicon": "/favicon.svg",
+  "logo": {
+    "light": "https://media.brand.dev/9bcb0745-eb5b-4fe0-bf49-0c26aa74a5aa.svg",
+    "dark": "https://media.brand.dev/9bcb0745-eb5b-4fe0-bf49-0c26aa74a5aa.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/slint-ui/slint"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/slint-ui/slint"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Guide",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Getting Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "tutorial"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Slint Language",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "language/concepts",
+              "language/properties-and-bindings",
+              "language/components-and-layouts",
+              "language/states-and-animations",
+              "language/functions-callbacks-globals"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Development",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "development/custom-controls",
+              "development/best-practices",
+              "development/translations",
+              "development/fonts",
+              "development/debugging"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Platforms",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "platforms/desktop",
+              "platforms/embedded",
+              "platforms/web",
+              "platforms/mobile"
+            ]
+          },
+          {
+            "group": "Tooling",
+            "pages": [
+              "tooling/editor-setup",
+              "tooling/lsp-and-live-preview",
+              "tooling/figma-import",
+              "tooling/slintpad"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Slint Language Reference",
             "pages": [
-              "api-reference/introduction"
+              "reference/overview",
+              "reference/primitive-types",
+              "reference/colors-and-brushes",
+              "reference/elements",
+              "reference/layouts",
+              "reference/gestures",
+              "reference/keyboard-input",
+              "reference/timer",
+              "reference/global-functions"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Standard Widgets",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "reference/std-widgets/overview",
+              "reference/std-widgets/style",
+              "reference/std-widgets/basic-widgets",
+              "reference/std-widgets/views",
+              "reference/std-widgets/layouts"
+            ]
+          },
+          {
+            "group": "Backends & Renderers",
+            "pages": [
+              "reference/backends-renderers",
+              "reference/backend-winit",
+              "reference/backend-qt",
+              "reference/backend-linuxkms"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Language Integrations",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "integrations/overview"
+            ]
+          },
+          {
+            "group": "Language APIs",
+            "pages": [
+              "integrations/rust",
+              "integrations/cpp",
+              "integrations/javascript",
+              "integrations/python"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

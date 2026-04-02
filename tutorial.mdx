@@ -1,0 +1,607 @@
+---
+title: "Memory Game Tutorial"
+description: "Build a complete memory card game with Slint, step by step. Learn properties, data models, animations, and how to connect UI to Rust, C++, JavaScript, or Python logic."
+---
+
+This tutorial walks you through building a memory card game using Slint. The game is a practical way to learn the core concepts of the framework: components, properties, data models, animations, and two-way communication between the UI and your host language.
+
+## What you will build
+
+The game consists of a 4×4 grid of 16 tiles. Each tile hides an icon behind a curtain. There are 8 different icons — each appears on exactly two tiles. The objective is to find all matching pairs:
+
+- Click a tile to reveal its icon.
+- Click a second tile. If both icons match, the tiles stay open. If they don't match, both curtains close after one second.
+- Find all 8 pairs to win.
+
+<Note>
+  A more polished version of this game lives in the Slint repository at `examples/memory/`. You can [play the WebAssembly version](https://slint.dev/demos/memory/) in your browser.
+</Note>
+
+## Prerequisites
+
+Follow the [Quickstart](/quickstart) to set up a project for your preferred language. The tutorial references the project structure from the language templates.
+
+We recommend installing the [Slint VS Code extension](https://marketplace.visualstudio.com/items?itemName=Slint.slint) for live preview and syntax highlighting in `.slint` files.
+
+---
+
+<Steps>
+  <Step title="Hello World baseline">
+    Start with a working window. Replace the contents of your UI file with the minimal hello-world baseline:
+
+    ```slint
+    // ui/app-window.slint
+    export component MainWindow inherits Window {
+        Text {
+            text: "hello world";
+            color: green;
+        }
+    }
+    ```
+
+    <Tabs>
+      <Tab title="Rust">
+        ```rust
+        slint::include_modules!();
+
+        fn main() -> Result<(), slint::PlatformError> {
+            let main_window = MainWindow::new()?;
+            main_window.run()
+        }
+        ```
+
+        Run with `cargo run`. A window appears with green "hello world" text.
+      </Tab>
+      <Tab title="C++">
+        ```cpp
+        #include "app-window.h"
+
+        int main(int argc, char **argv)
+        {
+            auto main_window = MainWindow::create();
+            main_window->run();
+        }
+        ```
+
+        Build and run with `cmake -B build && cmake --build build && ./build/my_application`.
+      </Tab>
+      <Tab title="Node.js">
+        ```javascript
+        import * as slint from "slint-ui";
+
+        const ui = slint.loadFile(new URL("./ui/app-window.slint", import.meta.url));
+        const mainWindow = new ui.MainWindow();
+        await mainWindow.run();
+        ```
+
+        Run with `npm start`.
+      </Tab>
+      <Tab title="Python">
+        ```python
+        import slint
+
+        class MainWindow(slint.loader.app_window.MainWindow):
+            pass
+
+        main_window = MainWindow()
+        main_window.show()
+        main_window.run()
+        ```
+
+        Run with `uv run main.py`.
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Build the memory tile component">
+    The fundamental visual unit of the game is a tile: a blue rectangle that shows an icon when its curtain is open.
+
+    Replace the contents of your UI file with the following:
+
+    ```slint
+    component MemoryTile inherits Rectangle {
+        width: 64px;
+        height: 64px;
+        background: #3960D5;
+
+        Image {
+            source: @image-url("icons/bus.png");
+            width: parent.width;
+            height: parent.height;
+        }
+    }
+
+    export component MainWindow inherits Window {
+        MemoryTile {}
+    }
+    ```
+
+    Lengths in Slint carry a unit suffix (`px`, `%`, `phx`). The compiler enforces unit consistency so you can't accidentally mix incompatible values.
+
+    You need the icon assets. Download and extract them into the `ui/` directory:
+
+    ```bash
+    cd ui
+    curl -O https://slint.dev/blog/memory-game-tutorial/icons.zip
+    unzip icons.zip
+    cd ..
+    ```
+
+    Running the application now shows a blue tile with a bus icon.
+  </Step>
+
+  <Step title="Add animated curtains">
+    Each tile needs a curtain that slides open when clicked. You add two `Rectangle` elements — one for the left half, one for the right half — and animate their `width` properties.
+
+    Replace `MemoryTile` with the following:
+
+    ```slint
+    component MemoryTile inherits Rectangle {
+        callback clicked;
+        in property <bool> open-curtain;
+        in property <bool> solved;
+        in property <image> icon;
+
+        height: 64px;
+        width: 64px;
+        background: solved ? #34CE57 : #3960D5;
+        animate background { duration: 800ms; }
+
+        Image {
+            source: icon;
+            width: parent.width;
+            height: parent.height;
+        }
+
+        // Left curtain
+        Rectangle {
+            background: #193076;
+            width: open-curtain ? 0px : (parent.width / 2);
+            height: parent.height;
+            animate width { duration: 250ms; easing: ease-in; }
+        }
+
+        // Right curtain
+        Rectangle {
+            background: #193076;
+            x: open-curtain ? parent.width : (parent.width / 2);
+            width: open-curtain ? 0px : (parent.width / 2);
+            height: parent.height;
+            animate width { duration: 250ms; easing: ease-in; }
+            animate x { duration: 250ms; easing: ease-in; }
+        }
+
+        TouchArea {
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+    ```
+
+    Key concepts used here:
+
+    - **`in property`** — declares a property that callers can set from outside the component.
+    - **`callback`** — declares an event that the component fires upward to its parent.
+    - **Conditional expressions** — `solved ? #34CE57 : #3960D5` is a ternary that binds to the `background` property reactively.
+    - **`animate`** — smoothly interpolates a property change over a given duration and easing curve.
+  </Step>
+
+  <Step title="Define the data model and create the grid">
+    To move from one tile to a full grid you need a data structure for each tile and a way to repeat the `MemoryTile` component across a model.
+
+    Add the `TileData` struct and update `MainWindow` at the top and bottom of your UI file:
+
+    ```slint
+    struct TileData {
+        image: image,
+        image-visible: bool,
+        solved: bool,
+    }
+
+    // ... (MemoryTile component from the previous step) ...
+
+    export component MainWindow inherits Window {
+        width: 326px;
+        height: 326px;
+
+        in-out property <[TileData]> memory-tiles: [
+            { image: @image-url("icons/at.png") },
+            { image: @image-url("icons/balance-scale.png") },
+            { image: @image-url("icons/bicycle.png") },
+            { image: @image-url("icons/bus.png") },
+            { image: @image-url("icons/cloud.png") },
+            { image: @image-url("icons/cogs.png") },
+            { image: @image-url("icons/motorcycle.png") },
+            { image: @image-url("icons/video.png") },
+        ];
+
+        for tile[i] in memory-tiles: MemoryTile {
+            x: mod(i, 4) * 74px;
+            y: floor(i / 4) * 74px;
+            width: 64px;
+            height: 64px;
+            icon: tile.image;
+            open-curtain: tile.image-visible || tile.solved;
+            solved: tile.solved;
+            clicked => {
+                tile.image-visible = !tile.image-visible;
+            }
+        }
+    }
+    ```
+
+    The `for tile[i] in memory-tiles:` loop is declarative. Slint automatically instantiates one `MemoryTile` per entry and updates it when the model changes. `mod(i, 4)` and `floor(i / 4)` place each tile in the correct column and row.
+
+    Running the application now shows 8 tiles in a partial grid. Clicking any tile opens and closes its curtain.
+  </Step>
+
+  <Step title="Shuffle tiles from host code">
+    The `.slint` model only contains 8 tiles — one per icon. The host code must duplicate the list, shuffle it, and push the result back into the model, producing 16 tiles for the 4×4 board.
+
+    <Tabs>
+      <Tab title="Rust">
+        Add the `rand` dependency:
+
+        ```bash
+        cargo add rand@0.9
+        ```
+
+        Replace `src/main.rs`:
+
+        ```rust
+        use slint::{Model, VecModel};
+        use std::rc::Rc;
+
+        slint::include_modules!();
+
+        fn main() -> Result<(), slint::PlatformError> {
+            let main_window = MainWindow::new()?;
+
+            let mut tiles: Vec<TileData> = main_window.get_memory_tiles().iter().collect();
+            tiles.extend(tiles.clone());
+
+            use rand::seq::SliceRandom;
+            let mut rng = rand::rng();
+            tiles.shuffle(&mut rng);
+
+            let tiles_model = Rc::new(VecModel::from(tiles));
+            main_window.set_memory_tiles(tiles_model.into());
+
+            main_window.run()
+        }
+        ```
+
+        Slint generates `get_memory_tiles` and `set_memory_tiles` for every top-level property. The model returned by Slint is read-only, so you extract the data into a `VecModel` which implements the `Model` trait and supports mutation.
+      </Tab>
+      <Tab title="C++">
+        Replace `src/main.cpp`:
+
+        ```cpp
+        #include "app-window.h"
+        #include <random>
+
+        int main()
+        {
+            auto main_window = MainWindow::create();
+            auto old_tiles = main_window->get_memory_tiles();
+            std::vector<TileData> new_tiles;
+            new_tiles.reserve(old_tiles->row_count() * 2);
+            for (int i = 0; i < old_tiles->row_count(); ++i) {
+                new_tiles.push_back(*old_tiles->row_data(i));
+                new_tiles.push_back(*old_tiles->row_data(i));
+            }
+            std::default_random_engine rng {};
+            std::shuffle(std::begin(new_tiles), std::end(new_tiles), rng);
+            auto tiles_model = std::make_shared<slint::VectorModel<TileData>>(new_tiles);
+            main_window->set_memory_tiles(tiles_model);
+
+            main_window->run();
+        }
+        ```
+      </Tab>
+      <Tab title="Node.js">
+        Replace `src/main.js`:
+
+        ```javascript
+        import * as slint from "slint-ui";
+
+        const ui = slint.loadFile(new URL("memory.slint", import.meta.url));
+        const window = new ui.MainWindow();
+
+        const initial_tiles = [...window.memory_tiles];
+        const tiles = initial_tiles.concat(
+            initial_tiles.map((tile) => Object.assign({}, tile)),
+        );
+
+        for (let i = tiles.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * i);
+            [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+
+        const model = new slint.ArrayModel(tiles);
+        window.memory_tiles = model;
+
+        window.run();
+        ```
+
+        The `ArrayModel` class implements the `Model` interface and supports mutation via `setRowData`.
+      </Tab>
+      <Tab title="Python">
+        Replace `main.py`:
+
+        ```python
+        import copy
+        import itertools
+        import random
+        import slint
+        from slint import ListModel
+
+        class MainWindow(slint.loader.memory.MainWindow):
+            def __init__(self):
+                super().__init__()
+                initial_tiles = self.memory_tiles
+                tiles = ListModel(
+                    itertools.chain(
+                        map(copy.copy, initial_tiles),
+                        map(copy.copy, initial_tiles),
+                    )
+                )
+                random.shuffle(tiles)
+                self.memory_tiles = tiles
+
+        main_window = MainWindow()
+        main_window.run()
+        ```
+
+        `ListModel` is a mutable list that implements the Slint `Model` interface. Assign it back to `self.memory_tiles` to push it into the UI.
+      </Tab>
+    </Tabs>
+
+    Running the application now shows all 16 tiles in a 4×4 grid in a random order.
+  </Step>
+
+  <Step title="Implement the game rules">
+    The last step enforces the rules: at most two tiles may be open at a time. If two open tiles match, they stay open and are marked solved. If they don't match, they close after one second.
+
+    First, add a callback and a `disable-tiles` flag to `MainWindow` in the `.slint` file, and update the click handler:
+
+    ```slint
+    export component MainWindow inherits Window {
+        width: 326px;
+        height: 326px;
+
+        callback check-if-pair-solved();
+        in property <bool> disable-tiles;
+
+        in-out property <[TileData]> memory-tiles: [ /* ... */ ];
+
+        for tile[i] in memory-tiles: MemoryTile {
+            x: mod(i, 4) * 74px;
+            y: floor(i / 4) * 74px;
+            width: 64px;
+            height: 64px;
+            icon: tile.image;
+            open-curtain: tile.image-visible || tile.solved;
+            solved: tile.solved;
+            clicked => {
+                if (!root.disable-tiles) {
+                    tile.image-visible = !tile.image-visible;
+                    root.check-if-pair-solved();
+                }
+            }
+        }
+    }
+    ```
+
+    Now implement the callback handler in your host language:
+
+    <Tabs>
+      <Tab title="Rust">
+        Add the following before `main_window.run()`:
+
+        ```rust
+        use slint::{Model, Timer, VecModel};
+        use std::rc::Rc;
+        use std::time::Duration;
+
+        // ... (shuffle code from previous step) ...
+
+        let main_window_weak = main_window.as_weak();
+
+        main_window.on_check_if_pair_solved(move || {
+            let mut flipped_tiles =
+                tiles_model.iter().enumerate().filter(|(_, tile)| tile.image_visible && !tile.solved);
+
+            if let (Some((t1_idx, mut t1)), Some((t2_idx, mut t2))) =
+                (flipped_tiles.next(), flipped_tiles.next())
+            {
+                let is_pair_solved = t1 == t2;
+                if is_pair_solved {
+                    t1.solved = true;
+                    tiles_model.set_row_data(t1_idx, t1);
+                    t2.solved = true;
+                    tiles_model.set_row_data(t2_idx, t2);
+                } else {
+                    main_window_weak.unwrap().set_disable_tiles(true);
+                    let main_window_weak = main_window_weak.clone();
+                    let tiles_model = tiles_model.clone();
+                    Timer::single_shot(Duration::from_secs(1), move || {
+                        main_window_weak.unwrap().set_disable_tiles(false);
+                        t1.image_visible = false;
+                        tiles_model.set_row_data(t1_idx, t1);
+                        t2.image_visible = false;
+                        tiles_model.set_row_data(t2_idx, t2);
+                    })
+                }
+            }
+        });
+        ```
+
+        <Note>
+          The callback captures a `Weak` pointer to `main_window` rather than a strong clone. Capturing a strong reference would create a reference cycle: `MainWindow` owns the callback, which would own `MainWindow`. Use `as_weak()` and call `unwrap()` inside the callback where the window is guaranteed to be alive.
+        </Note>
+      </Tab>
+      <Tab title="C++">
+        Add the following before `main_window->run()`:
+
+        ```cpp
+        main_window->on_check_if_pair_solved(
+            [main_window_weak = slint::ComponentWeakHandle(main_window)] {
+                auto main_window = *main_window_weak.lock();
+                auto tiles_model = main_window->get_memory_tiles();
+                int first_visible_index = -1;
+                TileData first_visible_tile;
+                for (int i = 0; i < tiles_model->row_count(); ++i) {
+                    auto tile = *tiles_model->row_data(i);
+                    if (!tile.image_visible || tile.solved)
+                        continue;
+                    if (first_visible_index == -1) {
+                        first_visible_index = i;
+                        first_visible_tile = tile;
+                        continue;
+                    }
+                    bool is_pair_solved = tile == first_visible_tile;
+                    if (is_pair_solved) {
+                        first_visible_tile.solved = true;
+                        tiles_model->set_row_data(first_visible_index, first_visible_tile);
+                        tile.solved = true;
+                        tiles_model->set_row_data(i, tile);
+                        return;
+                    }
+                    main_window->set_disable_tiles(true);
+                    slint::Timer::single_shot(std::chrono::seconds(1), [=]() mutable {
+                        main_window->set_disable_tiles(false);
+                        first_visible_tile.image_visible = false;
+                        tiles_model->set_row_data(first_visible_index, first_visible_tile);
+                        tile.image_visible = false;
+                        tiles_model->set_row_data(i, tile);
+                    });
+                }
+            });
+        ```
+
+        The callback captures a `ComponentWeakHandle` for the same reason as in Rust: to avoid a reference cycle that would leak memory.
+      </Tab>
+      <Tab title="Node.js">
+        Add the following before `window.run()`:
+
+        ```javascript
+        window.check_if_pair_solved = function () {
+            const flipped_tiles = [];
+            tiles.forEach((tile, index) => {
+                if (tile.image_visible && !tile.solved) {
+                    flipped_tiles.push({ index, tile });
+                }
+            });
+
+            if (flipped_tiles.length === 2) {
+                const { tile: tile1, index: tile1_index } = flipped_tiles[0];
+                const { tile: tile2, index: tile2_index } = flipped_tiles[1];
+
+                const is_pair_solved = tile1.image.path === tile2.image.path;
+                if (is_pair_solved) {
+                    tile1.solved = true;
+                    model.setRowData(tile1_index, tile1);
+                    tile2.solved = true;
+                    model.setRowData(tile2_index, tile2);
+                } else {
+                    window.disable_tiles = true;
+                    setTimeout(() => {
+                        window.disable_tiles = false;
+                        tile1.image_visible = false;
+                        model.setRowData(tile1_index, tile1);
+                        tile2.image_visible = false;
+                        model.setRowData(tile2_index, tile2);
+                    }, 1000);
+                }
+            }
+        };
+        ```
+      </Tab>
+      <Tab title="Python">
+        Extend the `MainWindow` class with the `@slint.callback` decorator:
+
+        ```python
+        import copy
+        import itertools
+        import random
+        from datetime import timedelta
+        import slint
+        from slint import ListModel, Timer
+
+        class MainWindow(slint.loader.memory.MainWindow):
+            def __init__(self):
+                super().__init__()
+                initial_tiles = self.memory_tiles
+                tiles = ListModel(
+                    itertools.chain(
+                        map(copy.copy, initial_tiles),
+                        map(copy.copy, initial_tiles),
+                    )
+                )
+                random.shuffle(tiles)
+                self.memory_tiles = tiles
+
+            @slint.callback
+            def check_if_pair_solved(self):
+                flipped_tiles = [
+                    (index, copy.copy(tile))
+                    for index, tile in enumerate(self.memory_tiles)
+                    if tile.image_visible and not tile.solved
+                ]
+                if len(flipped_tiles) == 2:
+                    tile1_index, tile1 = flipped_tiles[0]
+                    tile2_index, tile2 = flipped_tiles[1]
+                    is_pair_solved = tile1.image.path == tile2.image.path
+                    if is_pair_solved:
+                        tile1.solved = True
+                        self.memory_tiles[tile1_index] = tile1
+                        tile2.solved = True
+                        self.memory_tiles[tile2_index] = tile2
+                    else:
+                        self.disable_tiles = True
+
+                        def reenable_tiles():
+                            self.disable_tiles = False
+                            tile1.image_visible = False
+                            self.memory_tiles[tile1_index] = tile1
+                            tile2.image_visible = False
+                            self.memory_tiles[tile2_index] = tile2
+
+                        Timer.single_shot(timedelta(seconds=1), reenable_tiles)
+
+        main_window = MainWindow()
+        main_window.run()
+        ```
+
+        The `@slint.callback` decorator wires the Python method to the `check_if_pair_solved` callback declared in the `.slint` file.
+      </Tab>
+    </Tabs>
+
+    Running the application now gives you a fully playable memory game.
+  </Step>
+</Steps>
+
+## What you learned
+
+This tutorial covered:
+
+- Declaring reusable **components** with `inherits` and layout properties.
+- **Input properties** (`in property`) and **callbacks** for parent-to-child and child-to-parent communication.
+- **Animations** using `animate` blocks with duration and easing.
+- **Struct types** and **array models** (`[TileData]`) as the data layer for repeated elements.
+- **`for` loops** to declaratively instantiate components from a model.
+- **Two-way data binding**: mutating model entries from host code using `VecModel` / `ArrayModel` / `ListModel`.
+- **Timers** for deferred UI updates without blocking the event loop.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Language reference" icon="book" href="/reference/overview">
+    Dive deeper into layouts, widgets, states, and the full Slint language.
+  </Card>
+  <Card title="More examples" icon="layers" href="https://github.com/slint-ui/slint/tree/master/examples">
+    Explore the official examples, including the polished memory game and a Todo app.
+  </Card>
+</CardGroup>

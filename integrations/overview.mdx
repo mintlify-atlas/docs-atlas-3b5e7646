@@ -1,0 +1,42 @@
+---
+title: "Language Integrations Overview"
+description: "Connect Slint UI to business logic in Rust, C++, JavaScript, or Python. Learn how the binding system works and choose the right integration for your project."
+---
+
+Slint provides first-class language integrations for Rust, C++, JavaScript/Node.js, and Python. You write your UI once in `.slint` markup and connect it to business logic in whichever language suits your project.
+
+## How the binding system works
+
+When you compile a `.slint` file, the Slint compiler translates the declarative markup into native code for your target language. For each exported component, Slint generates a type-safe wrapper — a struct in Rust or C++, a constructor function in JavaScript, or a class in Python — that gives you direct access to:
+
+- **Properties**: get and set values declared with `property <type>` in the `.slint` file.
+- **Callbacks**: handle events declared with `callback` by registering closures, functions, or methods.
+- **Global singletons**: access shared state declared with `global` and exported from the `.slint` file.
+
+The generated wrappers use each language's idiomatic conventions: Rust uses `get_<name>()` / `set_<name>()` methods, C++ does the same, while JavaScript and Python expose properties directly as attributes.
+
+## Why separate UI from logic
+
+Keeping your `.slint` files focused on visual structure and your host-language code focused on data and behavior produces several practical benefits:
+
+- UI designers can iterate on `.slint` files without touching application logic.
+- Business logic can be tested independently of the windowing system.
+- The same UI description can be used across different backends (desktop, embedded, web).
+- Compiler-enforced type safety catches mismatches between the UI and the host language at build time, not at runtime.
+
+## Integrations
+
+<CardGroup cols={2}>
+  <Card title="Rust" icon="box" href="/integrations/rust">
+    Use the `slint!` macro for inline UI, or compile `.slint` files at build time with `slint-build`. Full async and threading support.
+  </Card>
+  <Card title="C++" icon="code" href="/integrations/cpp">
+    Integrate via CMake with `FetchContent` or a pre-built binary package. Generated headers provide type-safe access to all UI elements.
+  </Card>
+  <Card title="JavaScript / Node.js" icon="globe" href="/integrations/javascript">
+    Install from npm and load `.slint` files at runtime with `loadFile()`. TypeScript definitions are included. Currently in beta.
+  </Card>
+  <Card title="Python" icon="terminal" href="/integrations/python">
+    Install from PyPI and use the `slint.loader` auto-loader or `load_file()`. Full asyncio integration. Currently in beta.
+  </Card>
+</CardGroup>

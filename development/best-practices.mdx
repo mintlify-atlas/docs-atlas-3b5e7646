@@ -1,0 +1,143 @@
+---
+title: "Best Practices"
+description: "Recommended patterns for structuring Slint projects, separating UI from logic, and keeping your codebase maintainable."
+---
+
+## Project Structure
+
+Keep UI files separate from business logic and assets from the start:
+
+```
+my-project/
+├── src/
+│   └── main.rs / main.cpp / main.js / main.py
+├── ui/
+│   ├── app-window.slint    ← entry point
+│   ├── components/
+│   │   ├── button.slint
+│   │   └── card.slint
+│   └── images/
+│       ├── logo.svg
+│       └── icon.png
+└── Cargo.toml / CMakeLists.txt / package.json
+```
+
+<Tip>
+Start with this structure even for small projects. Adding it later is harder once files accumulate.
+</Tip>
+
+## Separate UI from Business Logic
+
+Slint is designed around a clear separation: `.slint` files describe *what the UI looks like and how it behaves visually*, while host code (Rust, C++, etc.) handles *data, networking, and application logic*.
+
+**Good separation:**
+
+```slint
+// ui/app-window.slint
+export component AppWindow inherits Window {
+    in property <[string]> items;        // data flows in
+    callback item-selected(string);      // events flow out
+    callback refresh-requested;
+
+    ListView {
+        for item in items: Text { text: item; }
+    }
+    Button {
+        text: "Refresh";
+        clicked => { refresh-requested(); }
+    }
+}
+```
+
+```rust
+// src/main.rs
+let app = AppWindow::new().unwrap();
+app.set_items(vec!["Item 1", "Item 2"].into());
+app.on_item_selected(|item| { /* handle selection */ });
+app.on_refresh_requested(|| { /* fetch data */ });
+app.run().unwrap();
+```
+
+**Avoid**: embedding business logic (API calls, file I/O, computation) inside `.slint` callbacks.
+
+## Translations from Day One
+
+Mark all user-visible strings as translatable with `@tr()` from the start:
+
+```slint
+Text { text: @tr("Hello, {}!", name); }  // ✓ translatable, reorderable
+
+Text { text: "Hello, " + name + "!"; }   // ✗ hard to translate
+```
+
+Use `{}` substitutions rather than string concatenation with `+` — this lets translators reorder arguments for natural phrasing in other languages.
+
+See the [Translations guide](/development/translations) for the full workflow.
+
+## Accessibility
+
+Always declare accessibility properties on custom interactive components:
+
+```slint
+export component CustomButton {
+    in property <string> text;
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-action-default => { /* click */ }
+}
+```
+
+Test with platform accessibility tools:
+- **Windows**: [Accessibility Insights](https://accessibilityinsights.io/docs/windows/overview/)
+- **macOS**: Accessibility Inspector (in Xcode developer tools)
+
+## Avoid Unnecessary Property Changes
+
+Property changes trigger re-evaluation of all dependent bindings. Avoid setting the same value repeatedly:
+
+```slint
+// ✓ — only triggers when the condition actually changes
+root.is-loading = network-request-in-progress;
+
+// ✗ — setting unconditionally in a tight loop wastes work
+Timer {
+    interval: 16ms;
+    triggered => {
+        root.counter = root.counter; // no-op but forces re-eval
+    }
+}
+```
+
+## Use Models for Lists
+
+Never build large lists by duplicating components in markup. Use data models instead:
+
+```slint
+// ✓ — model-driven, handles any number of items
+for item in root.items: Text { text: item; }
+
+// ✗ — static, doesn't scale
+Text { text: items[0]; }
+Text { text: items[1]; }
+Text { text: items[2]; }
+```
+
+## Third-Party Library Integration
+
+To use a third-party Slint component library, import it like any other `.slint` file:
+
+```slint
+import { SomeWidget } from "@my-library/components.slint";
+```
+
+For Rust projects, add the library as a Cargo dependency and include its path in `slint_build::compile_with_config`:
+
+```rust
+// build.rs
+use std::collections::HashMap;
+let config = slint_build::CompilerConfiguration::new()
+    .with_library_paths(HashMap::from([
+        ("my-library".into(), "path/to/library".into()),
+    ]));
+slint_build::compile_with_config("ui/main.slint", config).unwrap();
+```

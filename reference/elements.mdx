@@ -1,0 +1,366 @@
+---
+title: "Built-in Elements"
+description: "Reference for all built-in Slint elements: Rectangle, Text, Image, Path, TouchArea, FocusScope, TextInput, and Window — with full property and callback tables."
+---
+
+Slint provides a set of built-in elements that cover layout, rendering, input handling, and windowing. All visual elements share [common properties](/reference/elements#common-properties) such as `x`, `y`, `width`, `height`, `opacity`, and `visible`.
+
+## Common properties
+
+Every visual element (excluding `Timer`) supports these properties:
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `x`, `y` | `length` | — | Position relative to parent |
+| `width`, `height` | `length` | — | Size of the element |
+| `opacity` | `float` | `1` | 0 = invisible, 1 = fully opaque |
+| `visible` | `bool` | `true` | Hides element and children when `false` |
+| `z` | `float` | — | Stacking order among siblings (compile-time constant) |
+| `transform-rotation` | `angle` | `0deg` | Rotation around the transform origin |
+| `transform-scale` | `float` | `100%` | Scale factor (does not affect layout geometry) |
+
+## Rectangle
+
+By default, a `Rectangle` is an invisible container. Set a background color or border to draw a visible box. When not in a layout, it defaults to 100% of its parent's size.
+
+```slint
+export component Example inherits Window {
+    width: 200px; height: 200px;
+
+    Rectangle {
+        x: 10px; y: 10px;
+        width: 180px; height: 80px;
+        background: cornflowerblue;
+        border-width: 2px;
+        border-color: navy;
+        border-radius: 8px;
+    }
+}
+```
+
+<AccordionGroup>
+  <Accordion title="background — brush, default: transparent">
+    The fill brush of the rectangle. Accepts a plain color or a gradient.
+
+    ```slint
+    Rectangle { background: #315afd; }
+    Rectangle { background: @linear-gradient(90deg, blue 0%, red 100%); }
+    ```
+  </Accordion>
+  <Accordion title="border-color — brush, default: transparent">
+    The color of the border. Has no effect unless `border-width` is also set to a non-zero value.
+  </Accordion>
+  <Accordion title="border-width — length, default: 0">
+    The width of the border stroke.
+  </Accordion>
+  <Accordion title="border-radius — length, default: 0">
+    Rounds all four corners by the same radius. Set `border-radius` to `self.width / 2` to draw a circle.
+  </Accordion>
+  <Accordion title="Per-corner radii">
+    Use individual properties to set different radii per corner:
+
+    - `border-top-left-radius`
+    - `border-top-right-radius`
+    - `border-bottom-left-radius`
+    - `border-bottom-right-radius`
+  </Accordion>
+  <Accordion title="clip — bool, default: false">
+    When `true`, child elements are clipped to the bounds of this rectangle.
+
+    ```slint
+    Rectangle {
+        width: 100px; height: 100px;
+        clip: true;
+        Rectangle {
+            x: -20px; y: -20px;  // would extend outside parent without clip
+            width: 80px; height: 80px;
+            background: red;
+        }
+    }
+    ```
+  </Accordion>
+  <Accordion title="Drop shadow properties">
+    | Property | Type | Description |
+    |----------|------|-------------|
+    | `drop-shadow-blur` | `length` | Blur radius (0 = sharp) |
+    | `drop-shadow-color` | `color` | Shadow base color |
+    | `drop-shadow-offset-x` | `length` | Horizontal shadow offset |
+    | `drop-shadow-offset-y` | `length` | Vertical shadow offset |
+  </Accordion>
+</AccordionGroup>
+
+## Text
+
+Displays a text string. By default, its preferred size fits the entire text on one line.
+
+```slint
+export component Example inherits Window {
+    Text {
+        text: "Hello World";
+        color: red;
+    }
+
+    Text {
+        y: 30px;
+        text: "This paragraph wraps to multiple lines.";
+        wrap: word-wrap;
+        width: 150px;
+    }
+}
+```
+
+<AccordionGroup>
+  <Accordion title="text — string, default: &quot;&quot;">
+    The string to render.
+  </Accordion>
+  <Accordion title="color — brush">
+    The fill color of the text. Defaults to the current theme's text color.
+  </Accordion>
+  <Accordion title="font-family — string">
+    The font family name (e.g., `"Roboto"`, `"Comic Sans MS"`). Make sure the font is loaded before use.
+  </Accordion>
+  <Accordion title="font-size — length">
+    The font size.
+  </Accordion>
+  <Accordion title="font-weight — int">
+    Weight from 100 (lightest) to 900 (thickest). 400 is regular. Use the `FontWeight` namespace for named constants.
+  </Accordion>
+  <Accordion title="font-italic — bool, default: false">
+    Whether to render the font italicized.
+  </Accordion>
+  <Accordion title="wrap — enum TextWrap">
+    Controls text wrapping. Set to `word-wrap` to allow line breaks. When set, `min-width` is reduced to 0.
+  </Accordion>
+  <Accordion title="overflow — enum TextOverflow">
+    What to do when the text exceeds available space. `elide` appends an ellipsis.
+  </Accordion>
+  <Accordion title="horizontal-alignment — enum TextHorizontalAlignment">
+    Horizontal alignment of the text block: `left`, `center`, or `right`.
+  </Accordion>
+  <Accordion title="vertical-alignment — enum TextVerticalAlignment">
+    Vertical alignment within the element.
+  </Accordion>
+  <Accordion title="letter-spacing — length">
+    Extra space between glyphs. Positive values increase spacing; negative values decrease it.
+  </Accordion>
+  <Accordion title="stroke — brush">
+    The brush used to draw the text outline.
+
+    ```slint
+    Text {
+        text: "Outline";
+        stroke: darkblue;
+        stroke-width: 2px;
+        stroke-style: center;
+        font-size: 80px;
+        color: lightblue;
+    }
+    ```
+  </Accordion>
+  <Accordion title="stroke-width — length">
+    Width of the text outline. Zero produces a hairline stroke (1 physical pixel).
+  </Accordion>
+  <Accordion title="stroke-style — enum TextStrokeStyle">
+    How the stroke is positioned relative to the glyph edge: `outside`, `center`, or `inside`.
+  </Accordion>
+</AccordionGroup>
+
+## StyledText
+
+Renders text with rich formatting including bold, italic, underline, colored sections, and clickable HTTP links. Based on a subset of CommonMark.
+
+```slint
+export component Example inherits Window {
+    width: 200px; height: 200px;
+    StyledText {
+        text: @markdown("This is **bold** and _italic_ text.\n"
+                        "Visit <https://slint.dev>");
+    }
+}
+```
+
+Supported features: italics, strikethrough, inline code, links, ordered/unordered lists, underlines via `<u>`, text colors via `<font color="...">`.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `text` | `styled-text` | Accepts `@markdown("...")` markup |
+| `color` | `brush` | Base text color |
+| `font-family` | `string` | Font family |
+| `font-size` | `length` | Font size |
+| `font-weight` | `int` | Font weight |
+| `link-color` | `color` | Color for links (default: `#00f`) |
+| `wrap` | `enum TextWrap` | Text wrapping |
+| `overflow` | `enum TextOverflow` | Overflow behavior |
+
+**Callback:** `link-clicked(link: string)` — fired when a link is clicked.
+
+## Image
+
+Displays an image loaded from a file at compile time using `@image-url("...")`.
+
+```slint
+Image {
+    source: @image-url("logo.png");
+    width: 200px;
+    height: 100px;
+    image-fit: contain;
+}
+```
+
+<AccordionGroup>
+  <Accordion title="source — image">
+    The image to display. Must be set using the `@image-url("...")` construct.
+
+    Access source dimensions via `source.width` and `source.height`.
+
+    ```slint
+    in property <image> logo: @image-url("logo.svg");
+    Text { text: "Size: " + logo.width + "x" + logo.height; }
+    ```
+  </Accordion>
+  <Accordion title="image-fit — enum ImageFit">
+    How the image is scaled within the element:
+
+    | Value | Behavior |
+    |-------|----------|
+    | `fill` | Stretch to fill completely (default when not in a layout) |
+    | `contain` | Scale to fit while preserving aspect ratio (default in a layout) |
+    | `cover` | Scale to cover while preserving aspect ratio (may crop) |
+    | `preserve` | Display at original pixel size |
+  </Accordion>
+  <Accordion title="image-rendering — enum ImageRendering, default: smooth">
+    `smooth` uses bilinear interpolation; `pixelated` uses nearest-neighbor for pixel art.
+  </Accordion>
+  <Accordion title="colorize — brush">
+    When set, the image is used as an alpha mask and drawn in the given color or gradient.
+
+    ```slint
+    Image {
+        source: @image-url("icon.png");
+        colorize: darkorange;
+    }
+    ```
+  </Accordion>
+  <Accordion title="horizontal-alignment / vertical-alignment">
+    `ImageHorizontalAlignment` and `ImageVerticalAlignment` control where the image sits within the element. Default is `center` for both.
+  </Accordion>
+  <Accordion title="Image tiling">
+    | Property | Type | Description |
+    |----------|------|-------------|
+    | `horizontal-tiling` | `enum ImageTiling` | `none`, `repeat`, or `round` |
+    | `vertical-tiling` | `enum ImageTiling` | `none`, `repeat`, or `round` |
+  </Accordion>
+  <Accordion title="Source clipping">
+    | Property | Type | Description |
+    |----------|------|-------------|
+    | `source-clip-x` | `int` | X offset in source pixels |
+    | `source-clip-y` | `int` | Y offset in source pixels |
+    | `source-clip-width` | `int` | Width of the visible region |
+    | `source-clip-height` | `int` | Height of the visible region |
+  </Accordion>
+</AccordionGroup>
+
+<Tip>
+Set `accessible-label` on your images to support screen readers. For purely decorative images, set `accessible-role: none`.
+</Tip>
+
+## Path
+
+Renders a generic scalable shape composed of geometric commands. The shape can be filled and/or outlined.
+
+A path can be defined in two ways: using an SVG path command string, or using Slint markup sub-elements.
+
+```slint
+// Using SVG commands
+export component Example inherits Path {
+    width: 100px; height: 100px;
+    commands: "M 0 0 L 0 100 A 1 1 0 0 0 100 100 L 100 0 Z";
+    stroke: red;
+    stroke-width: 1px;
+}
+```
+
+```slint
+// Using markup sub-elements
+export component Example inherits Path {
+    width: 100px; height: 100px;
+    stroke: blue;
+    stroke-width: 1px;
+
+    MoveTo { x: 0; y: 0; }
+    LineTo { x: 0; y: 100; }
+    ArcTo { radius-x: 1; radius-y: 1; x: 100; y: 100; }
+    LineTo { x: 100; y: 0; }
+    Close {}
+}
+```
+
+<AccordionGroup>
+  <Accordion title="Path properties">
+    | Property | Type | Default | Description |
+    |----------|------|---------|-------------|
+    | `fill` | `brush` | — | Fill color |
+    | `fill-rule` | `enum FillRule` | `nonzero` | Fill rule (`nonzero` or `evenodd`) |
+    | `stroke` | `brush` | — | Outline color |
+    | `stroke-width` | `length` | — | Outline width |
+    | `stroke-line-cap` | `enum LineCap` | `butt` | End cap style |
+    | `stroke-line-join` | `enum LineJoin` | `miter` | Join style |
+    | `stroke-miter-limit` | `float` | `4` | Miter limit before switching to bevel |
+    | `commands` | `string` | — | SVG path `d` attribute string |
+    | `fit` | `enum ImageFit` | `contain` | How the viewbox is scaled |
+    | `clip` | `bool` | `false` | Clip rendering to the viewbox |
+  </Accordion>
+  <Accordion title="Viewbox properties">
+    | Property | Type | Description |
+    |----------|------|-------------|
+    | `viewbox-x` | `float` | Viewbox left edge |
+    | `viewbox-y` | `float` | Viewbox top edge |
+    | `viewbox-width` | `float` | Viewbox width (≤0 = use bounding box) |
+    | `viewbox-height` | `float` | Viewbox height (≤0 = use bounding box) |
+  </Accordion>
+  <Accordion title="Path sub-elements">
+    All coordinates in sub-elements are unitless (they operate in the path's own coordinate system).
+
+    | Sub-element | Properties | Description |
+    |-------------|-----------|-------------|
+    | `MoveTo` | `x`, `y` | Move current point without drawing |
+    | `LineTo` | `x`, `y` | Draw a straight line |
+    | `ArcTo` | `x`, `y`, `radius-x`, `radius-y`, `x-rotation`, `large-arc`, `sweep` | Draw an elliptical arc |
+    | `CubicTo` | `x`, `y`, `control-1-x`, `control-1-y`, `control-2-x`, `control-2-y` | Cubic Bézier curve |
+    | `QuadraticTo` | `x`, `y`, `control-x`, `control-y` | Quadratic Bézier curve |
+    | `Close` | — | Close the current sub-path |
+  </Accordion>
+</AccordionGroup>
+
+## Window
+
+`Window` is the root element of any Slint application. Its geometry is controlled by layout constraints.
+
+```slint
+export component MyApp inherits Window {
+    title: "My Application";
+    width: 800px;
+    height: 600px;
+    background: white;
+    default-font-size: 14px;
+}
+```
+
+<AccordionGroup>
+  <Accordion title="Window properties">
+    | Property | Type | Default | Description |
+    |----------|------|---------|-------------|
+    | `title` | `string` | — | Window title bar text |
+    | `background` | `brush` | depends on style | Background color |
+    | `icon` | `image` | — | Window icon in title/taskbar |
+    | `default-font-family` | `string` | — | Default font for all text elements |
+    | `default-font-size` | `length` | `0` | Default font size (also the basis for `rem`) |
+    | `default-font-weight` | `int` | — | Default font weight |
+    | `no-frame` | `bool` | `false` | Frameless/borderless window |
+    | `full-screen` | `bool` | `false` | Full-screen mode |
+    | `always-on-top` | `bool` | `false` | Keep window above all others |
+  </Accordion>
+  <Accordion title="Window functions">
+    - `hide()` — programmatically hide the window
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,208 @@
+---
+title: "Custom Controls"
+description: "Build reusable custom UI components in Slint by composing built-in elements, exposing properties and callbacks, and encapsulating logic."
+---
+
+Slint encourages you to break your UI into small, reusable components. Every component you define in a `.slint` file can be instantiated anywhere, with its own properties and callbacks.
+
+## A Simple Custom Button
+
+The simplest custom control composes existing elements and exposes properties:
+
+```slint
+import { VerticalBox, Button } from "std-widgets.slint";
+
+export component Recipe inherits Window {
+    in-out property <int> counter: 0;
+
+    VerticalBox {
+        button := Button {
+            text: "Button, pressed " + root.counter + " times";
+            clicked => {
+                root.counter += 1;
+            }
+        }
+    }
+}
+```
+
+Key points:
+- `in-out property <int> counter` declares a readable/writable property
+- `button := Button { ... }` assigns a name to the element for internal reference
+- Property bindings re-evaluate automatically when dependencies change
+
+## Exposing Callbacks to Host Code
+
+To react to a button click in Rust, C++, or Python, expose a callback at the root level:
+
+```slint
+import { VerticalBox, Button } from "std-widgets.slint";
+
+export component Recipe inherits Window {
+    in-out property <int> counter: 0;
+    callback button-pressed <=> button.clicked;
+
+    VerticalBox {
+        button := Button {
+            text: "Button, pressed " + root.counter + " times";
+        }
+    }
+}
+```
+
+The `<=>` syntax creates a two-way callback alias. `button-pressed` at the root now directly reflects `button.clicked`. Host code can then call `on_button_pressed(|| { ... })`.
+
+<Note>
+In Slint, `-` and `_` are interchangeable in identifiers. In host languages like Rust and C++, `-` becomes `_` — so `button-pressed` becomes `on_button_pressed`.
+</Note>
+
+## Property Access Specifiers
+
+Control visibility of properties with access specifiers:
+
+| Specifier | Readable from outside | Writable from outside |
+|-----------|----------------------|-----------------------|
+| `private` (default) | No | No |
+| `in` | No | Yes (set by parent) |
+| `out` | Yes | No |
+| `in-out` | Yes | Yes |
+
+```slint
+export component MyWidget {
+    // Host code can set this
+    in property <string> label: "Click me";
+
+    // Host code can read this, but not set it
+    out property <bool> is-active: false;
+
+    // Host code can read and write this
+    in-out property <int> value: 0;
+
+    Rectangle {
+        background: is-active ? blue : gray;
+        Text { text: label; }
+    }
+}
+```
+
+## Building a Toggle Button
+
+A stateful custom control that tracks its own pressed state:
+
+```slint
+export component ToggleButton {
+    in property <string> text;
+    out property <bool> checked: false;
+    callback toggled(bool);
+
+    states [
+        pressed when ta.pressed: {
+            root.background: #ccc;
+        }
+        checked when root.checked: {
+            root.background: #4a90d9;
+            label.color: white;
+        }
+    ]
+
+    background: #eee;
+    border-radius: 4px;
+    min-width: 80px;
+    min-height: 30px;
+
+    ta := TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+
+    label := Text {
+        text: root.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+```
+
+## Composition Patterns
+
+<AccordionGroup>
+  <Accordion title="Slot pattern with @children">
+    Use `@children` to allow parent components to inject child elements:
+
+    ```slint
+    export component Card {
+        in property <string> title;
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 8px;
+
+            Text {
+                text: root.title;
+                font-weight: 700;
+            }
+
+            @children
+        }
+    }
+
+    // Usage:
+    Card {
+        title: "My Card";
+        Text { text: "Card content here"; }
+        Button { text: "Action"; }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Forwarding properties with two-way bindings">
+    Forward a child element's property to the root level:
+
+    ```slint
+    export component LabeledInput {
+        in property <string> label;
+        in-out property <string> value <=> input.text;
+
+        VerticalLayout {
+            Text { text: label; }
+            input := TextInput {}
+        }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Accessible Controls
+
+When building custom interactive components, declare accessibility properties so screen readers can describe them:
+
+```slint
+export component CustomButton {
+    in property <string> text;
+    callback clicked;
+
+    accessible-role: button;
+    accessible-label: self.text;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        background: #2563eb;
+        border-radius: 4px;
+
+        ta := TouchArea {
+            clicked => { root.clicked(); }
+        }
+
+        Text {
+            text: root.text;
+            color: white;
+        }
+    }
+}
+```
+
+<Tip>
+Declare `accessible-role` at minimum for any interactive component. At least `accessible-label` is recommended, plus `accessible-action-default` for clickable controls.
+</Tip>

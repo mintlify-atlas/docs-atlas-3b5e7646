@@ -1,0 +1,136 @@
+---
+title: "Winit Backend"
+description: "The primary cross-platform Slint backend, powered by the winit crate. Supports Windows, macOS, Linux, iOS, Android, and WebAssembly."
+---
+
+The Winit backend uses the [winit](https://docs.rs/winit/latest/winit/) library to integrate with the host windowing system. It is Slint's primary cross-platform backend and is enabled by default.
+
+## Supported platforms
+
+<CardGroup cols={3}>
+  <Card title="Windows" icon="windows">
+    Full support including native menus via `muda`.
+  </Card>
+  <Card title="macOS" icon="apple">
+    Full support including native menus via `muda`.
+  </Card>
+  <Card title="Linux (X11)" icon="linux">
+    Requires `libx11-xcb`, `xinput`, `libxcursor`, `libxkbcommon-x11`.
+  </Card>
+  <Card title="Linux (Wayland)" icon="linux">
+    Supported alongside X11; each can be compiled in or out independently.
+  </Card>
+  <Card title="iOS" icon="mobile">
+    Supported. Skia renderer is enabled by default on iOS/Apple non-macOS targets.
+  </Card>
+  <Card title="Android" icon="android">
+    Supported via the `android-activity` integration.
+  </Card>
+  <Card title="WebAssembly" icon="globe">
+    Supported. Renderers run on an `HtmlCanvasElement`.
+  </Card>
+</CardGroup>
+
+## Enabling the Winit backend
+
+The Winit backend is compiled in by default. To be explicit, or to choose only X11 or Wayland on Linux:
+
+```toml
+[dependencies]
+# Default: both X11 and Wayland on Linux
+slint = { version = "1", features = ["backend-winit"] }
+
+# X11 only
+slint = { version = "1", features = ["backend-winit-x11"] }
+
+# Wayland only
+slint = { version = "1", features = ["backend-winit-wayland"] }
+```
+
+## Available renderers
+
+The Winit backend works with all three built-in Slint renderers. Enable the desired renderer with a Cargo feature:
+
+| Renderer | Cargo feature | `SLINT_BACKEND` value | Graphics API |
+|---|---|---|---|
+| FemtoVG | `renderer-femtovg` | `winit-femtovg` | OpenGL |
+| FemtoVG (wgpu) | `renderer-femtovg-wgpu` | `winit-femtovg-wgpu` | Metal, Direct3D, Vulkan |
+| Skia | `renderer-skia` | `winit-skia` | OpenGL, Metal, Direct3D, software fallback |
+| Skia (OpenGL only) | `renderer-skia-opengl` | `winit-skia-opengl` | OpenGL (not supported on iOS) |
+| Skia (software) | — | `winit-skia-software` | Software-only Skia |
+| Software | `renderer-software` | `winit-software` | CPU, no GPU required |
+
+If no renderer is explicitly selected via `SLINT_BACKEND`, the backend probes at runtime in this order: Skia → FemtoVG → Software.
+
+### Example: winit with the Skia renderer
+
+```toml
+[dependencies]
+slint = { version = "1", features = [
+    "backend-winit",
+    "renderer-skia",
+] }
+```
+
+### Example: winit with the software renderer
+
+```toml
+[dependencies]
+slint = { version = "1", features = [
+    "backend-winit",
+    "renderer-software",
+] }
+```
+
+## Renderer selection at runtime
+
+Override the renderer without recompiling using the `SLINT_BACKEND` environment variable:
+
+```bash
+SLINT_BACKEND=winit-software ./my-app
+SLINT_BACKEND=winit-skia-opengl ./my-app
+SLINT_BACKEND=winit-femtovg ./my-app
+```
+
+## Configuration options
+
+| Environment variable | Accepted values | Description |
+|---|---|---|
+| `SLINT_BACKEND` | `winit`, `winit-femtovg`, `winit-femtovg-wgpu`, `winit-skia`, `winit-skia-opengl`, `winit-skia-software`, `winit-software` | Selects the backend and optionally the renderer. |
+| `SLINT_FULLSCREEN` | any value | When set, every window opens in fullscreen mode. |
+
+## Linux dependencies
+
+On Linux, the Winit backend requires at least one of X11 or Wayland. Install the necessary runtime libraries before deploying.
+
+<Tabs>
+  <Tab title="X11">
+    Install the following packages on Debian/Ubuntu:
+
+    ```bash
+    sudo apt install libx11-xcb-dev xinput libxcursor-dev libxkbcommon-x11-dev libx11-dev
+    ```
+
+    Enable the `backend-winit-x11` Cargo feature (or `backend-winit` to include both).
+  </Tab>
+  <Tab title="Wayland">
+    Wayland support is handled through `libwayland-client`, which is typically available by default on modern Wayland desktops.
+
+    Enable the `backend-winit-wayland` Cargo feature (or `backend-winit` to include both).
+  </Tab>
+</Tabs>
+
+<Note>
+Using `backend-winit` compiles in support for both X11 and Wayland. The correct protocol is selected at runtime based on which display server is running.
+</Note>
+
+## Accessibility
+
+The Winit backend integrates with [AccessKit](https://accesskit.dev/) to expose the UI element tree to platform accessibility APIs (NVDA, VoiceOver, JAWS, etc.). Enable it with the `accessibility` feature on the internal backend crate, or use the high-level `slint` feature flags when available.
+
+## Known limitations
+
+- The mouse cursor is always rendered by the host windowing system; Slint's software cursor is not used.
+- Some advanced multi-monitor configurations (e.g. fractional DPI mixing on X11) may not behave perfectly.
+- The Skia renderer with OpenGL is not supported on iOS; use the default `renderer-skia` (which selects Metal on Apple platforms) instead.
+- WebAssembly only: clipboard access requires browser permission prompts.

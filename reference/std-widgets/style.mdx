@@ -1,0 +1,158 @@
+---
+title: "Widget Styles"
+description: "Slint widgets adapt their appearance to the selected style. Choose from fluent, material, cupertino, cosmic, or native at compile time."
+---
+
+You can modify the look of all standard widgets by selecting a style. The style is determined at **compile time** and applies to every widget imported from `"std-widgets.slint"`.
+
+## Available styles
+
+| Style | Light variant | Dark variant | Description |
+|-------|--------------|--------------|-------------|
+| `fluent` | `fluent-light` | `fluent-dark` | Based on the [Fluent Design System](https://fluent2.microsoft.design/). Default on Windows. |
+| `material` | `material-light` | `material-dark` | Follows [Material Design 3](https://m3.material.io). Default on Android. |
+| `cupertino` | `cupertino-light` | `cupertino-dark` | Emulates the macOS look and feel. Default on macOS. |
+| `cosmic` | `cosmic-light` | `cosmic-dark` | Emulates the [Cosmic Desktop](https://github.com/pop-os/cosmic) style. |
+| `qt` | — | — | Uses Qt to render widgets. Requires Qt to be installed. Used on Linux when Qt is available. |
+| `native` | — | — | Alias for the platform-appropriate style: `cupertino` on macOS, `fluent` on Windows, `material` on Android, `qt` on Linux (if available), otherwise `fluent`. |
+
+<Note>
+If no style is selected, `native` is the default. Styles automatically follow the system's dark or light color scheme. Use a `-light` or `-dark` variant to pin a specific color scheme regardless of system settings.
+</Note>
+
+## Setting the style
+
+<Tabs>
+  <Tab title="Rust">
+    Set the `SLINT_STYLE` environment variable before compilation:
+
+    ```sh
+    SLINT_STYLE=material cargo build
+    ```
+
+    When using the `slint_build` API, call `compile_with_config()`:
+
+    ```rust
+    fn main() {
+        let config = slint_build::CompilerConfiguration::new()
+            .with_style("material".into());
+        slint_build::compile_with_config("ui/main.slint", config).unwrap();
+    }
+    ```
+
+    When using the interpreter API, call `set_style()` on the compiler:
+
+    ```rust
+    let mut compiler = slint_interpreter::ComponentCompiler::default();
+    compiler.set_style("fluent".into());
+    ```
+  </Tab>
+  <Tab title="C++">
+    Set the `SLINT_STYLE` CMake cache variable:
+
+    ```sh
+    cmake -DSLINT_STYLE="material" /path/to/source
+    ```
+  </Tab>
+  <Tab title="Node.js">
+    Pass a `style` option to `loadFile`:
+
+    ```js
+    import * as slint from "slint-ui";
+
+    const ui = slint.loadFile("main.slint", { style: "fluent" });
+    const main = new ui.Main();
+    main.show();
+    ```
+  </Tab>
+  <Tab title="Python">
+    Set the `SLINT_STYLE` environment variable before importing your UI:
+
+    ```python
+    import os
+    import slint
+
+    os.environ["SLINT_STYLE"] = "material"
+
+    class MainWindow(slint.loader.ui.app.AppWindow): ...
+
+    main_window = MainWindow()
+    main_window.show()
+    main_window.run()
+    ```
+  </Tab>
+</Tabs>
+
+## Using style properties in your own components
+
+The `Palette` and `StyleMetrics` globals expose the active style's colors, spacing, and sizing tokens. Use them to make your custom components blend with the built-in widgets.
+
+```slint
+import { Palette, StyleMetrics } from "std-widgets.slint";
+
+export component Example inherits Window {
+    Rectangle {
+        border-radius: StyleMetrics.layout-padding;
+        border-width: 2px;
+        border-color: Palette.border;
+        background: Palette.background;
+    }
+}
+```
+
+If a specific style token isn't available, detect the active style with `Platform.style-name`:
+
+```slint
+import { Palette } from "std-widgets.slint";
+
+export component Example inherits Window {
+    Rectangle {
+        border-radius: Platform.style-name == "fluent" ? 4px : 2px;
+        border-width: Platform.style-name == "fluent" ? 2px : 1px;
+        border-color: Palette.border;
+        background: Palette.background;
+    }
+}
+```
+
+### Palette properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `background` | `brush` | Default background for windows and surfaces |
+| `foreground` | `brush` | Text and icon color on `background` |
+| `alternate-background` | `brush` | Background for text inputs, panels, and sidebars |
+| `alternate-foreground` | `brush` | Text color on `alternate-background` |
+| `control-background` | `brush` | Background for interactive controls (buttons, combos) |
+| `control-foreground` | `brush` | Text/icon color on `control-background` |
+| `accent-background` | `brush` | Background for highlighted/primary controls |
+| `accent-foreground` | `brush` | Text color on `accent-background` |
+| `selection-background` | `brush` | Background highlight for selected text |
+| `selection-foreground` | `brush` | Text color on `selection-background` |
+| `border` | `brush` | Color for separators and widget borders |
+| `color-scheme` | `ColorScheme` | Read or set the active color scheme (`light` / `dark`) |
+
+### StyleMetrics properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `layout-spacing` | `length` | Default spacing used by `VerticalBox`, `HorizontalBox`, and `GridBox` |
+| `layout-padding` | `length` | Default padding used by `VerticalBox`, `HorizontalBox`, and `GridBox` |
+
+## Previewing with tools
+
+**slint-viewer:**
+
+```sh
+slint-viewer --style material /path/to/design.slint
+# or via environment variable
+SLINT_STYLE=cupertino slint-viewer /path/to/design.slint
+```
+
+**VS Code extension:**
+
+Open Settings and navigate to **Extensions > Slint > Preview: Style**, then enter the style name.
+
+**Generic LSP:**
+
+Set the `SLINT_STYLE` environment variable before starting the LSP process, or pass `--style <name>` on the command line if your IDE supports it.

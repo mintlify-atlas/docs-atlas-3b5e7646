@@ -1,0 +1,327 @@
+---
+title: "Properties and Bindings"
+description: "Declare and bind properties in Slint: types, syntax, two-way bindings, expressions, operators, string interpolation, and units."
+---
+
+Properties are the values attached to elements and components. They define appearance, position, content, and behavior. Slint's reactive binding system means that when a property changes, any expression that depends on it is automatically re-evaluated.
+
+## Assigning bindings
+
+Assign a value or expression to a property using `property-name: value;`:
+
+```slint
+export component Example inherits Window {
+    // Simple expression ending with semicolon
+    width: 42px;
+    // Or a code block (no semicolon needed)
+    height: { 42px }
+}
+```
+
+Both forms are equivalent for simple values. A block is useful when you need multiple statements or conditional logic:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    Rectangle {
+        touch := TouchArea {}
+        // Ternary expression
+        background: touch.pressed ? #111 : #eee;
+        // Chained ternary
+        border-color: !touch.enabled ? #888
+            : touch.pressed ? #aaa
+            : #555;
+    }
+}
+```
+
+The default value of a property is the zero/false/empty value for its type (e.g., `false` for `bool`, `0` for `int`).
+
+## Declaring properties
+
+Define custom properties on a component with:
+
+```slint
+property <Type> name;
+property <Type> name: default-value;
+```
+
+### Property qualifiers
+
+Control visibility with an access qualifier before `property`:
+
+| Qualifier | Meaning |
+|-----------|---------|
+| `private` (default) | Accessible only within the component |
+| `in` | Set by the user of the component; the component provides a default binding but cannot overwrite it by assignment |
+| `out` | Set only by the component; read-only for users |
+| `in-out` | Readable and writable by everyone |
+
+```slint
+export component Button {
+    // Set by the user of this component
+    in property <string> text;
+    // Read by the user, written by this component
+    out property <bool> pressed;
+    // Both sides can read and write
+    in-out property <bool> checked;
+    // Internal only
+    private property <bool> has-mouse;
+}
+```
+
+All non-`private` root-level properties are accessible from the host language (Rust, C++, JavaScript, Python).
+
+## Property types
+
+Slint includes a set of built-in property types:
+
+<AccordionGroup>
+  <Accordion title="Scalar types">
+    | Type | Description | Example |
+    |------|-------------|---------|
+    | `int` | Integer number | `42` |
+    | `float` | Floating-point number | `3.14` |
+    | `bool` | Boolean | `true`, `false` |
+    | `string` | UTF-8 text | `"hello"` |
+  </Accordion>
+  <Accordion title="Measurement types">
+    | Type | Description | Example |
+    |------|-------------|---------|
+    | `length` | Physical or logical size | `100px`, `2rem` |
+    | `duration` | Time span for animations | `250ms`, `1s` |
+    | `angle` | Rotation angle | `90deg`, `1.5rad` |
+    | `percent` | Relative size | `50%` |
+  </Accordion>
+  <Accordion title="Visual types">
+    | Type | Description | Example |
+    |------|-------------|---------|
+    | `color` | RGBA color | `#ff0000`, `red` |
+    | `brush` | Color or gradient | `@linear-gradient(...)` |
+    | `image` | Loaded image resource | `@image-url("icon.png")` |
+  </Accordion>
+  <Accordion title="Collection types">
+    | Type | Description | Example |
+    |------|-------------|---------|
+    | `[T]` | Array of type T | `[1, 2, 3]` |
+    | `{ key: Type }` | Anonymous struct | `{ name: "foo", score: 42 }` |
+  </Accordion>
+</AccordionGroup>
+
+## Units
+
+Slint requires units on numeric length values:
+
+| Unit | Meaning |
+|------|---------|
+| `px` | Logical pixels (recommended) — scales with device DPI |
+| `phx` | Physical pixels — exact screen pixels |
+| `rem` | Relative to the root font size |
+| `%` | Percentage of the parent's same property |
+| `vw` | Percentage of the viewport width |
+| `vh` | Percentage of the viewport height |
+| `ms` | Milliseconds (for durations) |
+| `s` | Seconds (for durations) |
+| `deg` | Degrees (for angles) |
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    background: green;
+    Rectangle {
+        background: blue;
+        width: 50%;   // 50% of parent width
+        height: 50%;  // 50% of parent height
+    }
+}
+```
+
+<Tip>
+Logical pixels (`px`) are recommended for most sizes. They scale automatically with the system's device pixel ratio so your UI looks correct on high-DPI displays.
+</Tip>
+
+## Expressions and operators
+
+Expressions combine values, properties, and function calls. They are re-evaluated automatically when any referenced property changes.
+
+### Arithmetic operators
+
+`+`, `-`, `*`, `/` work as expected. Operator precedence follows standard math rules:
+
+```slint
+export component Example {
+    in-out property <int> p: 1 * 2 + 3 * 4; // = 14
+}
+```
+
+### Comparison and logical operators
+
+| Operator | Meaning |
+|----------|---------|
+| `==`, `!=` | Equality |
+| `<`, `>`, `<=`, `>=` | Comparison |
+| `&&` | Logical AND |
+| `\|\|` | Logical OR |
+| `!` | Logical NOT |
+
+### Ternary (conditional) expressions
+
+```slint
+export component Example {
+    in-out property <bool> is-active;
+    // condition ? value-if-true : value-if-false
+    background: is-active ? blue : gray;
+}
+```
+
+Ternary expressions can be chained:
+
+```slint
+border-color: !touch.enabled ? #888
+    : touch.pressed ? #aaa
+    : #555;
+```
+
+### Accessing properties of named elements
+
+```slint
+export component Example {
+    foo := Rectangle {
+        x: 42px;
+    }
+    // Access foo's x property
+    x: foo.x;
+}
+```
+
+## String interpolation
+
+Concatenate strings with `+`. When combining a string with a non-string value, Slint will coerce the value to a string:
+
+```slint
+export component Example {
+    in-out property <int> count: 5;
+    // Produces "Count: 5"
+    text := Text {
+        text: "Count: " + count;
+    }
+}
+```
+
+For lengths, divide by `1px` to get a plain number:
+
+```slint
+Text {
+    text: "x: " + (rect.x / 1px);
+}
+```
+
+## Statements in callbacks and functions
+
+Inside callback handlers and functions, you can use imperative statements.
+
+### Local variables
+
+```slint
+clicked => {
+    let foo = "hello world"; // type inferred
+    let bar: int = 2;        // explicit type
+    debug(bar);
+}
+```
+
+### Assignment and self-assignment
+
+```slint
+clicked => {
+    some-property = 42;
+    some-property += 10;
+    some-property -= 5;
+    some-property *= 2;
+    some-property /= 3;
+}
+```
+
+### Conditional statements
+
+```slint
+clicked => {
+    if (condition) {
+        foo = 42;
+    } else if (other-condition) {
+        bar = 28;
+    } else {
+        foo = 4;
+    }
+}
+```
+
+## Two-way bindings
+
+Link two properties together with `<=>` so they always share the same value. Changes to either side are reflected in the other:
+
+```slint
+struct Thing { name: string, price: int }
+
+export component Example {
+    in property<brush> rect-color <=> r.background;
+    // Type can be omitted — it will be inferred
+    in property rect-color2 <=> r.background;
+    in-out property<Thing> thing;
+
+    r := Rectangle {
+        background: blue;
+    }
+    input := TextInput {
+        // text is synced with thing.name as the user types
+        text <=> root.thing.name;
+    }
+}
+```
+
+<Note>
+Two-way bindings require compatible types. The initial value is taken from the right-hand side of `<=>`.
+</Note>
+
+## Change callbacks
+
+React to a property value changing with the `changed` keyword:
+
+```slint
+import { LineEdit } from "std-widgets.slint";
+
+export component Example inherits Window {
+    VerticalLayout {
+        LineEdit {
+            changed text => { t.text = self.text; }
+        }
+        t := Text {}
+    }
+}
+```
+
+<Warning>
+Change callbacks are queued, not immediate. They fire once per event loop cycle, only if the value actually changed. Avoid using them when a plain binding expression will do — change callbacks break lazy evaluation and can cause subtle ordering issues.
+</Warning>
+
+Avoid creating cycles between change callbacks and properties:
+
+```slint
+// BAD: potential infinite loop
+export component Example {
+    in-out property <int> foo;
+    property <int> bar: foo + 1;
+    changed bar => { foo += 1; } // triggers bar again!
+}
+```
+
+Prefer a direct binding instead:
+
+```slint
+// GOOD: use a binding expression
+foo: bar + 1;
+```

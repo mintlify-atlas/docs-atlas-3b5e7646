@@ -1,0 +1,243 @@
+---
+title: "Slint Language Concepts"
+description: "Learn the core concepts behind the Slint declarative UI language: file structure, reactivity, component hierarchy, and how it compares to other UI frameworks."
+---
+
+Slint is a declarative UI language purpose-built for describing user interfaces. Rather than adapting a general-purpose language to be more declarative, Slint was designed from scratch to express UI structure and behavior directly — without mixing in business logic.
+
+## The .slint file format
+
+User interfaces are written in `.slint` files. Each file defines one or more **components** — reusable building blocks that form a tree of **elements**.
+
+```slint
+component MyButton inherits Text {
+    color: black;
+}
+
+export component MyApp inherits Window {
+    preferred-width: 200px;
+    preferred-height: 100px;
+
+    Rectangle {
+        width: 200px;
+        height: 100px;
+        background: green;
+    }
+
+    MyButton {
+        x: 0;
+        y: 0;
+        text: "hello";
+    }
+}
+```
+
+Both `MyButton` and `MyApp` are components. `Window` and `Rectangle` are built-in elements. `MyApp` reuses `MyButton` twice as separate element instances.
+
+### Reserved element names
+
+Some names are predefined for referencing elements within a component:
+
+| Name | Refers to |
+|------|-----------|
+| `root` | The outermost element of the component |
+| `self` | The current element |
+| `parent` | The parent of the current element |
+
+### Naming elements
+
+Assign a name to any element using the `:=` syntax. Named elements can be referenced by other bindings within the same component.
+
+```slint
+export component MyApp inherits Window {
+    preferred-width: 200px;
+    preferred-height: 100px;
+
+    hello := Text {
+        x: 0;
+        y: 0;
+        text: "hello";
+    }
+    world := Text {
+        y: 0;
+        x: 50px;
+        text: "world";
+    }
+}
+```
+
+### Comments
+
+```slint
+// Single-line comment
+
+/*
+   Multi-line comment
+*/
+```
+
+### Identifiers
+
+Identifiers may contain letters (`a-zA-Z`), digits (`0-9`), underscores (`_`), and dashes (`-`). They cannot start with a digit or dash. Underscores and dashes are interchangeable — `foo_bar` and `foo-bar` refer to the same identifier.
+
+## Component hierarchy
+
+Components compose other components and built-in elements. A component inherits from a base type using the `inherits` keyword:
+
+```slint
+export component MyView {
+    MyDialog {
+        title: "Can UI Development Be Easy?";
+
+        MyButton {
+            text: "Yes";
+        }
+    }
+}
+```
+
+`Text` and `Rectangle` become buttons. Buttons and inputs become forms. Forms and dialogs become views. Views combine into applications. Each level of composition is expressed directly in `.slint`.
+
+### Conditional elements
+
+Instantiate elements conditionally with `if`:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 50px;
+    preferred-height: 50px;
+    if area.pressed : Rectangle { background: blue; }
+    if !area.pressed : Rectangle { background: red; }
+    area := TouchArea {}
+}
+```
+
+## Reactivity
+
+Reactivity is the core mechanism in Slint. When a property binding references another property, it automatically tracks that dependency. Whenever the dependency changes, the binding is re-evaluated and the UI updates — with no explicit subscription or state management required.
+
+```slint
+export component MyComponent {
+    width: 400px;
+    height: 400px;
+
+    ta := TouchArea {}
+
+    myRect := Rectangle {
+        x: ta.mouse-x;
+        y: ta.mouse-y;
+        width: 60px;
+        height: 60px;
+        background: ta.pressed ? orange : skyblue;
+        Text {
+            x: 5px;
+            y: 5px;
+            text: "x: " + myRect.x / 1px;
+            color: white;
+        }
+    }
+}
+```
+
+In this example:
+
+- The `Rectangle` follows the mouse because its `x` and `y` are bound to `ta.mouse-x` and `ta.mouse-y`.
+- The background changes color based on `ta.pressed`.
+- The `Text` label updates its content as `myRect.x` changes.
+
+None of this requires explicit wiring. Slint's compiler builds a dependency graph and re-evaluates only the affected bindings when a value changes.
+
+### How dependencies are tracked
+
+Internally, a dependency is registered for every property accessed while evaluating a binding. When a property changes, all dependent bindings are marked dirty. Re-evaluation happens lazily — the value is recalculated when it is next queried.
+
+### Overwritten bindings
+
+A binding is active only while the property is assigned via a binding expression (`x: other.value`) or a two-way binding (`<=>`). If a property is later assigned imperatively (e.g., `foo.bar = 42;`), the original binding is broken. Automatic reactivity for that property is lost.
+
+To preserve reactivity after imperative interaction, use a two-way binding or respond to the `changed` callback.
+
+### Purity
+
+Binding expressions in Slint must be **pure** — they must not produce side effects. The compiler enforces this. A binding that modifies another property during evaluation would cause unpredictable behavior because bindings are evaluated lazily and their order is not guaranteed.
+
+Use the `pure` keyword to mark callbacks and public functions as side-effect-free, allowing them to be called from bindings:
+
+```slint
+export component Example {
+    pure callback foo() -> int;
+    public pure function bar(x: int) -> int {
+        return x + foo();
+    }
+}
+```
+
+## Declarative style vs. imperative code
+
+Traditional UI code is imperative — you create elements, set properties, and attach listeners manually:
+
+```js
+const button = document.createElement('button');
+button.textContent = 'Click me';
+button.addEventListener('click', () => {
+    console.log('Button clicked!');
+});
+document.body.appendChild(button);
+```
+
+Slint is declarative — you describe what the UI looks like and how it behaves:
+
+```slint
+Rectangle {
+    Button {
+        text: "Click me!";
+        clicked => {
+            debug("Button clicked!");
+        }
+    }
+}
+```
+
+<CardGroup cols={2}>
+  <Card title="React / SwiftUI" icon="code">
+    Extends a general-purpose language with declarative syntax. Business logic and UI can be freely mixed together.
+  </Card>
+  <Card title="XML-based (Android, WPF)" icon="file">
+    Separates UI into static markup files. Rigid and verbose; requires separate code-behind files.
+  </Card>
+  <Card title="Slint" icon="layout">
+    A purpose-built declarative language. Supports dynamic expressions, callbacks, and animations — but only within the UI layer. Business logic lives in Rust, C++, JS, or Python.
+  </Card>
+  <Card title="JSX (React)" icon="layers">
+    Mixes HTML, CSS, and JS freely. Fast to start, but logic and UI become entangled quickly.
+  </Card>
+</CardGroup>
+
+<Note>
+Slint only allows you to express UI. Network requests, data processing, and other business logic belong in the host language (Rust, C++, JavaScript, or Python), connected to the UI via callbacks and properties.
+</Note>
+
+## Modules and imports
+
+Components declared in one `.slint` file can be exported and imported into others.
+
+```slint
+// button.slint
+export component Button inherits Rectangle {
+    // ...
+}
+```
+
+```slint
+import { Button } from "./button.slint";
+
+export component App inherits Rectangle {
+    Button {
+        text: "Click me";
+    }
+}
+```
+
+By default, all declarations are private. Use `export` to make them accessible from other files.
+
+For more detail on modules, component libraries, and export/import syntax, see [Components and Layouts](/language/components-and-layouts).

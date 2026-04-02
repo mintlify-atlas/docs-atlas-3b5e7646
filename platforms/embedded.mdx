@@ -1,0 +1,317 @@
+---
+title: "Embedded Systems"
+description: "Run Slint on embedded Linux platforms and bare-metal microcontrollers including RP2040, STM32, ESP32, and i.MX RT."
+---
+
+Slint runs on a wide range of embedded platforms — from Linux-based SBCs with GPU acceleration to bare-metal microcontrollers with no operating system. The descriptions below cover deployment targets. For your development environment, use a recent desktop OS and compiler.
+
+## Embedded Linux
+
+Slint runs on embedded Linux platforms with a modern userspace. Generally, Slint requires either working OpenGL ES 2.0 (or newer) or Vulkan drivers.
+
+Tested and supported distributions include:
+
+- Yocto-based distributions
+- BuildRoot-based distributions
+- Torizon (Toradex)
+
+<Tabs>
+  <Tab title="Yocto Linux">
+
+For C++ applications, use [meta-slint](https://github.com/slint-ui/meta-slint) which provides Yocto recipes for building Slint.
+
+Rust applications work out of the box with Yocto's built-in Rust support.
+
+  </Tab>
+  <Tab title="Torizon">
+
+[Torizon OS](https://developer.toradex.com/torizon/) is a Linux-based platform for Toradex devices that packages applications in Docker containers.
+
+Pre-compiled Slint demo containers are available for multiple hardware variants:
+
+| Container image | Target hardware |
+|----------------|----------------|
+| `torizon-demos-arm64` | ARM64, no GPU (software rendering) |
+| `torizon-demos-arm64-imx8` | i.MX8 series with GPU |
+| `torizon-demos-arm64-am62` | AM62 series with GPU |
+| `torizon-demos-arm64-imx95` | i.MX95 series with GPU |
+
+<Note>
+  The Slint demos run directly on Linux KMS and do not require a Weston container.
+</Note>
+
+Deploy with Docker Compose using a `docker-compose.yaml` like this (adjust the image for your hardware):
+
+```yaml
+services:
+  slint-demo:
+    image: ghcr.io/slint-ui/slint/torizon-demos-arm64-imx8:latest
+    restart: unless-stopped
+    environment:
+      - ACCEPT_FSL_EULA=1
+    user: torizon
+    privileged: true
+    volumes:
+      - type: bind
+        source: /tmp
+        target: /tmp
+      - type: bind
+        source: /dev
+        target: /dev
+      - type: bind
+        source: /run/udev
+        target: /run/udev
+    device_cgroup_rules:
+      - "c 4:* rmw"
+      - "c 13:* rmw"
+      - "c 199:* rmw"
+      - "c 226:* rmw"
+```
+
+Or run directly with `docker run`:
+
+```bash
+sudo docker run --rm --privileged \
+  --user=torizon \
+  -v /dev:/dev \
+  -v /tmp:/tmp \
+  -v /run/udev:/run/udev \
+  --device-cgroup-rule='c 199:* rmw' \
+  --device-cgroup-rule='c 226:* rmw' \
+  --device-cgroup-rule='c 13:* rmw' \
+  --device-cgroup-rule='c 4:* rmw' \
+  ghcr.io/slint-ui/slint/torizon-demos-arm64-imx8
+```
+
+The default demo is `home-automation`. Specify a different demo as a Docker run argument: `printerdemo`, `energy-monitor`, `gallery`, `todo`, `carousel`, `weather-demo`, and more.
+
+  </Tab>
+</Tabs>
+
+### LinuxKMS backend
+
+For embedded Linux without a windowing system (no Wayland, no X11), use the **LinuxKMS backend**. It renders directly to the display using Linux KMS/DRI and handles input via libinput.
+
+<Warning>
+  The LinuxKMS backend is experimental and has not been tested on a wide variety of devices.
+</Warning>
+
+**Required system libraries** (Debian package names):
+
+| Library | Package |
+|---------|---------|
+| `gbm` | `libgbm-dev` |
+| `xkbcommon` | `libxkbcommon-dev` |
+| `libudev` | `libudev-dev` |
+| `libseat` | `libseat-dev` |
+
+<Note>
+  If `libseat` is unavailable, use the `backend-linuxkms-noseat` feature instead. This variant requires the application to run as a privileged user with access to DRM/KMS and input device files.
+</Note>
+
+Select a renderer via the `SLINT_BACKEND` environment variable:
+
+| Renderer | Required API | `SLINT_BACKEND` value |
+|----------|-------------|----------------------|
+| FemtoVG | OpenGL ES 2.0 | `linuxkms-femtovg` |
+| FemtoVG (wgpu) | Vulkan | `linuxkms-femtovg-wgpu` |
+| Skia (OpenGL) | OpenGL ES 2.0 | `linuxkms-skia-opengl` |
+| Skia (Vulkan) | Vulkan | `linuxkms-skia-vulkan` |
+| Software | None | `linuxkms-software` |
+
+**Display selection**: By default Slint uses the first connected display. Override with:
+
+```bash
+# List available outputs
+SLINT_DRM_OUTPUT=list ./my_app
+
+# Select a specific output
+SLINT_DRM_OUTPUT=DP-3 ./my_app
+
+# Select a specific resolution/refresh rate
+SLINT_DRM_OUTPUT=DP-3 SLINT_DRM_MODE=4 ./my_app
+```
+
+**Display rotation**: Rotate rendering output with `SLINT_KMS_ROTATION` (values: `0`, `90`, `180`, `270`).
+
+**Keyboard layout**: Configure via XKB environment variables:
+
+```bash
+XKB_DEFAULT_LAYOUT=de XKB_DEFAULT_MODEL=pc105 ./my_app
+```
+
+See the [LinuxKMS backend reference](/reference/backend-linuxkms) for full configuration details.
+
+---
+
+## Microcontrollers
+
+Slint's platform abstraction supports integration into any Rust or C++ microcontroller environment. You provide the display framebuffer write and input event feed; Slint handles all UI rendering and logic.
+
+<Note>
+  The software renderer is used for all bare-metal MCU targets. It requires no GPU and supports line-by-line rendering to minimize memory usage.
+</Note>
+
+### Software renderer for no-std / bare-metal
+
+The software renderer runs in `no_std` environments. Key characteristics:
+
+- CPU-only, no GPU required
+- Supports partial and line-by-line rendering (Rust only)
+- Suitable for framebuffer and linebuffer displays
+- Limited feature set: no rotation/scaling, no `drop-shadow-*`, limited text script support
+
+Enable `Path` support in `no_std` by adding the `software-renderer-path` feature.
+
+### Rust MCU setup
+
+Use the `mcu-board-support` crate to target off-the-shelf development boards. Your `main.rs` follows this pattern:
+
+```rust
+#![no_std]
+#![cfg_attr(not(feature = "simulator"), no_main)]
+slint::include_modules!();
+
+#[allow(unused_imports)]
+use mcu_board_support::prelude::*;
+
+#[mcu_board_support::entry]
+fn main() -> ! {
+    mcu_board_support::init();
+    MainWindow::new().run();
+    panic!("The event loop should not return");
+}
+```
+
+Since `mcu-board-support` is an internal crate not published to crates.io, reference the git repository directly:
+
+```toml
+[dependencies]
+slint = { git = "https://github.com/slint-ui/slint", default-features = false }
+mcu-board-support = { git = "https://github.com/slint-ui/slint" }
+
+[build-dependencies]
+slint-build = { git = "https://github.com/slint-ui/slint" }
+```
+
+In your `build.rs`, call:
+
+```rust
+slint_build::print_rustc_flags().unwrap();
+```
+
+### Espressif (ESP32)
+
+<Tabs>
+  <Tab title="C++">
+
+Follow the instructions on the [Espressif component registry](https://components.espressif.com/components/slint/slint) to add Slint to your ESP-IDF project.
+
+  </Tab>
+</Tabs>
+
+### ST (STM32)
+
+<Tabs>
+  <Tab title="C++">
+
+Download the starter templates from the Slint release page. Available templates:
+
+**STM32H735G-DK**: `slint-cpp-template-stm32h735g-dk.zip`
+
+**STM32H747I-DISCO**: `slint-cpp-template-stm32h747i-disco.zip`
+
+  </Tab>
+  <Tab title="Rust">
+
+Run the Slint printer demo on an STM32H735G-DK using [probe-rs](https://probe.rs):
+
+```bash
+CARGO_PROFILE_RELEASE_OPT_LEVEL=s \
+CARGO_TARGET_THUMBV7EM_NONE_EABIHF_RUNNER="probe-rs run --chip STM32H735IGKx" \
+cargo run -p printerdemo_mcu \
+  --no-default-features \
+  --features=mcu-board-support/stm32h735g \
+  --target=thumbv7em-none-eabihf \
+  --release
+```
+
+  </Tab>
+</Tabs>
+
+### Raspberry Pi Pico (RP2040)
+
+<Note>
+  Only Rust programs are currently supported on the Raspberry Pi Pico.
+</Note>
+
+<Steps>
+  <Step title="Add the target">
+
+```bash
+rustup target add thumbv6m-none-eabi
+```
+
+  </Step>
+  <Step title="Build">
+
+```bash
+cargo build -p printerdemo_mcu \
+  --no-default-features \
+  --features=mcu-board-support/pico-st7789 \
+  --target=thumbv6m-none-eabi \
+  --release
+```
+
+  </Step>
+  <Step title="Flash with elf2uf2-rs">
+
+Install the flasher:
+
+```bash
+cargo install elf2uf2-rs
+```
+
+Power off the Pico, hold the **BOOTSEL** button, and connect it via USB. It appears as a storage device (`RPI-RP2` on macOS). Then flash:
+
+```bash
+elf2uf2-rs -d target/thumbv6m-none-eabi/release/printerdemo_mcu
+```
+
+  </Step>
+</Steps>
+
+For the **Raspberry Pi Pico2**, target `thumbv8m.main-none-eabihf` and use the `pico2-st7789` feature. Flash with [picotool](https://github.com/raspberrypi/picotool):
+
+```bash
+cargo build -p printerdemo_mcu \
+  --no-default-features \
+  --features=mcu-board-support/pico2-st7789 \
+  --target=thumbv8m.main-none-eabihf \
+  --release
+
+picotool load -u -v -x -t elf target/thumbv8m.main-none-eabihf/release/printerdemo_mcu
+```
+
+You can also use [probe-rs](https://probe.rs) with a debug probe for flashing and debugging:
+
+```bash
+CARGO_TARGET_THUMBV6M_NONE_EABI_LINKER="flip-link" \
+CARGO_TARGET_THUMBV6M_NONE_EABI_RUNNER="probe-rs run --chip RP2040" \
+cargo run -p printerdemo_mcu \
+  --no-default-features \
+  --features=mcu-board-support/pico-st7789 \
+  --target=thumbv6m-none-eabi \
+  --release
+```
+
+## Cargo features for embedded builds
+
+| Feature | Description |
+|---------|-------------|
+| `backend-linuxkms` | LinuxKMS backend for embedded Linux without a compositor |
+| `backend-linuxkms-noseat` | LinuxKMS without libseat (requires root or privileged user) |
+| `renderer-software` | CPU-only software renderer; works in `no_std` |
+| `software-renderer-path` | Enable `Path` element support in `no_std` software renderer |
+| `renderer-femtovg` | OpenGL ES 2.0 renderer for embedded Linux with GPU |
+| `renderer-skia` | Skia renderer for embedded Linux with GPU |

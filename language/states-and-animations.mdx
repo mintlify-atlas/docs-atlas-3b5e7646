@@ -1,0 +1,258 @@
+---
+title: "States and Animations"
+description: "Use states to manage component appearance across conditions, and animate property transitions with the animate keyword and easing functions in Slint."
+---
+
+States and animations let you express how a component looks in different situations, and how it transitions smoothly between those situations. Slint handles the timing, interpolation, and dependency tracking automatically.
+
+## Animations
+
+Declare an animation for a property with the `animate` keyword. The animation runs whenever the property's value changes:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    background: area.pressed ? blue : red;
+    animate background {
+        duration: 250ms;
+    }
+
+    area := TouchArea {}
+}
+```
+
+When `area.pressed` changes, the `background` color transitions over 250ms instead of switching instantly.
+
+### Animating multiple properties
+
+Animate several properties with a single `animate` block:
+
+```slint
+animate x, y { duration: 100ms; easing: ease-out-bounce; }
+```
+
+This is equivalent to:
+
+```slint
+animate x { duration: 100ms; easing: ease-out-bounce; }
+animate y { duration: 100ms; easing: ease-out-bounce; }
+```
+
+### Animation parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `duration` | `duration` | How long the animation takes to complete |
+| `delay` | `duration` | How long to wait before starting |
+| `easing` | easing | The interpolation curve |
+| `iteration-count` | `float` | Number of times to repeat; negative for infinite |
+| `direction` | `AnimationDirection` | Forward, reverse, or alternate |
+
+### Easing functions
+
+The `easing` parameter controls the speed curve of the animation. See [easings.net](https://easings.net/) for visual examples.
+
+<AccordionGroup>
+  <Accordion title="Linear">
+    `linear` — constant speed throughout
+  </Accordion>
+  <Accordion title="Ease variants">
+    `ease`, `ease-in`, `ease-out`, `ease-in-out` — smooth deceleration or acceleration
+  </Accordion>
+  <Accordion title="Cubic Bezier variants">
+    `ease-in-quad`, `ease-out-quad`, `ease-in-out-quad`
+
+    `ease-in-cubic`, `ease-out-cubic`, `ease-in-out-cubic`
+
+    `ease-in-quart`, `ease-out-quart`, `ease-in-out-quart`
+  </Accordion>
+  <Accordion title="Elastic and bounce">
+    `ease-in-elastic`, `ease-out-elastic`, `ease-in-out-elastic`
+
+    `ease-in-bounce`, `ease-out-bounce`, `ease-in-out-bounce`
+  </Accordion>
+  <Accordion title="Back variants">
+    `ease-in-back`, `ease-out-back`, `ease-in-out-back`
+  </Accordion>
+  <Accordion title="Custom cubic bezier">
+    `cubic-bezier(x1, y1, x2, y2)` — define your own curve using cubic Bezier control points
+  </Accordion>
+</AccordionGroup>
+
+## States
+
+The `states` block declares named states and the property values that apply when each state is active:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+    default-font-size: 24px;
+
+    label := Text { }
+    ta := TouchArea {
+        clicked => {
+            active = !active;
+        }
+    }
+    property <bool> active: true;
+
+    states [
+        active when active && !ta.has-hover: {
+            label.text: "Active";
+            root.background: blue;
+        }
+        active-hover when active && ta.has-hover: {
+            label.text: "Active\nHover";
+            root.background: green;
+        }
+        inactive when !active: {
+            label.text: "Inactive";
+            root.background: gray;
+        }
+    ]
+}
+```
+
+Each state has:
+- A **name** (`active`, `active-hover`, `inactive`)
+- A **condition** after `when`
+- A **block** of property assignments that apply while the state is active
+
+When the condition of a state becomes true, all listed property assignments take effect. When the state becomes inactive, those properties revert to their previous values (or transition to the next matching state).
+
+### State syntax
+
+```slint
+states [
+    state-name when condition: {
+        element.property: value;
+        root.other-property: value;
+    }
+]
+```
+
+Property paths within state blocks can refer to any named element or `root`:
+
+```slint
+states [
+    disabled when !root.is-enabled: {
+        background: gray;         // shorthand for root.background
+        text.color: white;
+    }
+]
+```
+
+## Transitions
+
+Transitions bind animations to state changes. Define them inside a state block using `in`, `out`, or `in-out`:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    text := Text { text: "hello"; }
+    in-out property<bool> pressed;
+    in-out property<bool> is-enabled;
+
+    states [
+        disabled when !root.is-enabled: {
+            background: gray;
+            text.color: white;
+            out {
+                animate * { duration: 800ms; }
+            }
+        }
+        down when pressed: {
+            background: blue;
+            in {
+                animate background { duration: 300ms; }
+            }
+        }
+    ]
+}
+```
+
+In this example:
+- Leaving `disabled` animates **all** properties over 800ms (`animate *`).
+- Entering `down` animates only `background` over 300ms.
+
+### Transition types
+
+| Keyword | When it applies |
+|---------|----------------|
+| `in` | Entering the state |
+| `out` | Leaving the state |
+| `in-out` | Both entering and leaving |
+
+### Animating all properties with `*`
+
+Use `animate *` inside a transition to apply the same animation to every property that changes during that transition:
+
+```slint
+out {
+    animate * { duration: 800ms; }
+}
+```
+
+## Combining states and standalone animations
+
+You can use `animate` blocks outside of states for properties that should always animate when they change, regardless of any state:
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    background: area.pressed ? blue : red;
+    animate background {
+        duration: 250ms;
+        easing: ease-in-out;
+    }
+
+    area := TouchArea {}
+}
+```
+
+<Tip>
+Standalone `animate` blocks apply to every change of the property. Transition blocks inside `states` give you finer control — different animations for entering vs. leaving a specific state.
+</Tip>
+
+## Full example: interactive button
+
+```slint
+export component AnimatedButton inherits Rectangle {
+    in property <string> text: "Click me";
+    callback clicked;
+
+    border-radius: 6px;
+    background: gray;
+
+    label := Text {
+        text: root.text;
+        color: white;
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    animate background { duration: 150ms; easing: ease-in-out; }
+    animate border-radius { duration: 150ms; }
+
+    states [
+        pressed when ta.pressed: {
+            background: darkblue;
+            border-radius: 4px;
+        }
+        hovered when ta.has-hover: {
+            background: steelblue;
+        }
+    ]
+}
+```
+
+When the user hovers, the button transitions to `steelblue`. When pressed, it moves to `darkblue` and slightly reduces the border radius — all animated smoothly by the `animate` declarations.

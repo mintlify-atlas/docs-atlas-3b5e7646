@@ -1,97 +1,72 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Slint Documentation"
+description: "Build native GUIs for embedded, desktop, and mobile using a declarative .slint markup language — connected to Rust, C++, JavaScript, or Python."
 ---
 
-## Setting up
+Slint is an open-source declarative GUI toolkit that lets you design user interfaces once in the `.slint` markup language and connect them to business logic written in Rust, C++, JavaScript, or Python. It targets embedded systems, desktops, mobile platforms, and the web via WebAssembly.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn what Slint is, why it exists, and how its architecture works.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Install Slint and build your first UI in minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Tutorial" icon="graduation-cap" href="/tutorial">
+    Step-by-step walkthrough: build a memory game from scratch.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Language Reference" icon="code" href="/reference/overview">
+    Elements, properties, callbacks, layouts, and the full Slint language API.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why Slint?
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Declarative UI language" icon="pen-nib">
+    Write `.slint` files that describe your UI hierarchy, properties, and animations — no imperative widget manipulation needed.
+  </Card>
+  <Card title="Multi-language support" icon="layer-group">
+    Connect your UI to business logic written in Rust, C++, JavaScript/Node.js, or Python through generated type-safe bindings.
+  </Card>
+  <Card title="Cross-platform" icon="display">
+    Deploy the same codebase to desktop (Windows, macOS, Linux), embedded devices (STM32, RP2040, Raspberry Pi), mobile, and the web.
+  </Card>
+  <Card title="Lightweight & native" icon="bolt">
+    Renders natively using FemtoVG (OpenGL ES), Skia, or a pure-software renderer — with minimal memory and CPU footprint.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started with your language
 
-## Need inspiration?
+<CardGroup cols={2}>
+  <Card title="Rust" icon="gear" href="/integrations/rust">
+    Use the `slint` crate with the `slint!` macro or build-script compilation.
+  </Card>
+  <Card title="C++" icon="c" href="/integrations/cpp">
+    Integrate via CMake with generated C++ headers from your `.slint` files.
+  </Card>
+  <Card title="JavaScript / Node.js" icon="js" href="/integrations/javascript">
+    Use the `slint-ui` npm package with Node.js bindings.
+  </Card>
+  <Card title="Python" icon="python" href="/integrations/python">
+    Install the `slint` PyPI package and load UI files dynamically.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Explore the docs
+
+<CardGroup cols={2}>
+  <Card title="Slint Language Guide" icon="file-code" href="/language/concepts">
+    Properties, bindings, components, layouts, states, animations, and more.
+  </Card>
+  <Card title="Standard Widgets" icon="table-cells" href="/reference/std-widgets/overview">
+    Cross-platform widget library: buttons, inputs, lists, dialogs, and more.
+  </Card>
+  <Card title="Platforms" icon="microchip" href="/platforms/desktop">
+    Platform-specific guidance for desktop, embedded, web, and mobile.
+  </Card>
+  <Card title="Tooling" icon="wrench" href="/tooling/editor-setup">
+    Editor integrations, live preview, the Figma plugin, and SlintPad.
+  </Card>
+</CardGroup>

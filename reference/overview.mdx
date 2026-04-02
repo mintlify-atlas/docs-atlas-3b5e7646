@@ -1,0 +1,37 @@
+---
+title: "Reference Overview"
+description: "Complete API reference for the Slint language — elements, properties, functions, callbacks, and namespaces."
+---
+
+This section contains the API reference for all aspects of the Slint language: elements, properties, functions, callbacks, and namespaces. It also covers the built-in types used to build cross-platform UIs.
+
+Slint is a statically typed, declarative language. UIs are described in `.slint` files and connected to business logic written in Rust, C++, JavaScript, or Python.
+
+## Reference sections
+
+<CardGroup cols={2}>
+  <Card title="Primitive Types" icon="code" href="/reference/primitive-types">
+    All built-in types: int, float, bool, string, length, duration, angle, color, image, and more. Includes unit suffixes and type conversion rules.
+  </Card>
+  <Card title="Colors and Brushes" icon="palette" href="/reference/colors-and-brushes">
+    Color literals, named CSS colors, color methods, linear gradients, radial gradients, and conic gradients.
+  </Card>
+  <Card title="Built-in Elements" icon="layers" href="/reference/elements">
+    Rectangle, Text, Image, Path, TouchArea, FocusScope, TextInput, Window, and more — with full property tables.
+  </Card>
+  <Card title="Layouts" icon="layout" href="/reference/layouts">
+    HorizontalLayout, VerticalLayout, and GridLayout with spacing, padding, alignment, and span properties.
+  </Card>
+  <Card title="Gestures and Input" icon="pointer" href="/reference/gestures">
+    TouchArea, pointer events, Flickable for scrollable content, and SwipeGestureHandler.
+  </Card>
+  <Card title="Keyboard Input" icon="keyboard" href="/reference/keyboard-input">
+    FocusScope, KeyBinding, KeyEvent structure, key modifiers, and the Key namespace.
+  </Card>
+  <Card title="Timer" icon="clock" href="/reference/timer">
+    The Timer pseudo-element: interval, running, triggered callback, and start/stop/restart functions.
+  </Card>
+  <Card title="Global Functions and Namespaces" icon="function-square" href="/reference/global-functions">
+    Math functions, string methods, animation-tick(), debug(), and the Colors and Keys namespaces.
+  </Card>
+</CardGroup>

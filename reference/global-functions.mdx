@@ -1,0 +1,269 @@
+---
+title: "Global Functions and Namespaces"
+description: "Built-in global functions and namespaces in Slint: Math functions, string methods, animation-tick(), debug(), and the Colors and Keys namespaces."
+---
+
+Slint provides a set of globally available functions and namespaces. Most mathematical functions are available both via the `Math` namespace and as free functions in the global scope.
+
+## Math namespace
+
+All `Math` functions are also available without the `Math.` prefix and support postfix style on numeric values.
+
+```slint
+// Three equivalent ways to call abs():
+x: Math.abs(-10);  // namespace style
+x: abs(-10);       // global scope style
+x: (-10).abs();    // postfix style
+```
+
+**Type parameter `T`:** Many math functions accept any numeric type (`angle`, `duration`, `float`, `int`, `length`, `percent`). These are shown as `T` below.
+
+### General functions
+
+<AccordionGroup>
+  <Accordion title="abs(T) -> T">
+    Returns the absolute value.
+
+    ```slint
+    Math.abs(-10);    // 10
+    abs(-10px);       // 10px
+    (-3.5).abs();     // 3.5
+    ```
+  </Accordion>
+
+  <Accordion title="ceil(float) -> int">
+    Rounds up to the nearest integer.
+
+    ```slint
+    Math.ceil(2.3);   // 3
+    Math.ceil(-1.5);  // -1
+    ```
+  </Accordion>
+
+  <Accordion title="floor(float) -> int">
+    Rounds down to the nearest integer.
+
+    ```slint
+    Math.floor(2.7);  // 2
+    Math.floor(-1.5); // -2
+    ```
+  </Accordion>
+
+  <Accordion title="round(float) -> int">
+    Rounds to the nearest integer.
+
+    ```slint
+    Math.round(4.5);  // 5
+    Math.round(4.4);  // 4
+    ```
+  </Accordion>
+
+  <Accordion title="clamp(T, T, T) -> T">
+    Returns `value` clamped between `minimum` and `maximum`.
+
+    ```slint
+    Math.clamp(15, 0, 10);  // 10
+    Math.clamp(-5, 0, 10);  // 0
+    Math.clamp(7, 0, 10);   // 7
+    ```
+  </Accordion>
+
+  <Accordion title="min(T, T) -> T and max(T, T) -> T">
+    Returns the smaller or larger of two values. Both arguments must be the same numeric type.
+
+    ```slint
+    Math.min(1, 2);   // 1
+    Math.max(1, 2);   // 2
+    Math.min(3px, 5px); // 3px
+    ```
+  </Accordion>
+
+  <Accordion title="mod(T, T) -> T">
+    Euclidean modulo. Always returns a non-negative number between 0 and the absolute value of the divisor.
+
+    ```slint
+    Math.mod(10, 3);   // 1
+    Math.mod(-1, 3);   // 2  (not -1)
+    ```
+  </Accordion>
+
+  <Accordion title="sign(float) -> float">
+    Returns `1` for positive numbers, `-1` for negative. Returns `1` for zero.
+
+    ```slint
+    Math.sign(10);   // 1
+    Math.sign(-30);  // -1
+    Math.sign(0);    // 1
+    ```
+  </Accordion>
+
+  <Accordion title="sqrt(float) -> float">
+    Square root.
+
+    ```slint
+    Math.sqrt(9.0);   // 3.0
+    Math.sqrt(2.0);   // ~1.414
+    ```
+  </Accordion>
+
+  <Accordion title="pow(float, float) -> float">
+    Raises the first value to the power of the second.
+
+    ```slint
+    Math.pow(2.0, 10.0);  // 1024.0
+    ```
+  </Accordion>
+
+  <Accordion title="log(float, float) -> float">
+    Logarithm of the first value with the base given by the second value.
+  </Accordion>
+
+  <Accordion title="ln(float) -> float">
+    Natural logarithm (base _e_).
+  </Accordion>
+
+  <Accordion title="exp(float, float) -> float">
+    Returns _e_ raised to the power of the argument.
+  </Accordion>
+</AccordionGroup>
+
+### Trigonometric functions
+
+All trig functions work with the `angle` type. Use `deg` or `rad` unit suffixes:
+
+```slint
+x: Math.cos(90deg);
+y: Math.sin(slider.value * 1deg);
+```
+
+| Function | Signature | Description |
+|----------|-----------|-------------|
+| `sin` | `(angle) -> float` | Sine |
+| `cos` | `(angle) -> float` | Cosine |
+| `tan` | `(angle) -> float` | Tangent |
+| `asin` | `(float) -> angle` | Arcsine |
+| `acos` | `(float) -> angle` | Arccosine |
+| `atan` | `(float) -> angle` | Arctangent |
+| `atan2` | `(float, float) -> angle` | Two-argument arctangent |
+
+## String methods
+
+String operations are called as methods on string values:
+
+| Method | Signature | Description |
+|--------|-----------|-------------|
+| `to-lowercase()` | `() -> string` | Lowercase per Unicode rules |
+| `to-uppercase()` | `() -> string` | Uppercase per Unicode rules |
+| `to-float()` | `() -> float` | Parse as float; returns `0` if invalid |
+| `is-float()` | `() -> bool` | `true` if the string is a valid float |
+| `is-empty` | property `bool` | `true` if the string has no characters |
+| `character-count` | property `int` | Number of Unicode grapheme clusters |
+
+```slint
+property <string> lower: "HELLO".to-lowercase();  // "hello"
+property <float>  val:   "3.14".to-float();        // 3.14
+property <bool>   ok:    "3.14".is-float();         // true
+property <bool>   empty: "".is-empty;               // true
+property <int>    chars: "hello".character-count;   // 5
+```
+
+Float-to-string formatting:
+
+```slint
+property <string> fixed:     (3.14159).to-fixed(2);     // "3.14"
+property <string> precision: (3.14159).to-precision(4);  // "3.142"
+```
+
+## Built-in global functions
+
+### animation-tick() -> duration
+
+Returns a monotonically increasing timestamp. Referencing this function from a binding causes the binding to re-evaluate on every frame — use it to drive procedural animations.
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    Rectangle {
+        background: red;
+        height: 50px;
+        // Width pulses back and forth over 2 seconds
+        width: parent.width * mod(animation-tick(), 2s) / 2s;
+    }
+
+    Rectangle {
+        background: blue;
+        height: 50px;
+        y: 50px;
+        // Width oscillates using sine over 3 seconds
+        width: parent.width * abs(sin(360deg * animation-tick() / 3s));
+    }
+}
+```
+
+### debug(...)
+
+Prints one or more values to the console. Accepts any number of arguments of any type.
+
+```slint
+debug("value is", some-property);
+debug(42, "hello", true);
+```
+
+## Colors namespace
+
+The `Colors` namespace provides access to all CSS named colors and color constructor functions when you are outside a `color`/`brush` expression context:
+
+```slint
+// Inside a color/brush expression, names are in scope directly:
+background: cornflowerblue;
+
+// Outside such an expression, use the Colors namespace:
+property <color> c: Colors.cornflowerblue;
+property <color> d: Colors.rgb(255, 128, 0);
+property <color> e: Colors.hsv(120, 1.0, 1.0);
+```
+
+Color methods (`brighter`, `darker`, `mix`, `with-alpha`, etc.) are called on color or brush values — see [Colors and Brushes](/reference/colors-and-brushes) for the full reference.
+
+## Keys namespace
+
+The `Keys` namespace contains constants for non-printable key codes used in keyboard event handling:
+
+```slint
+FocusScope {
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            debug("Escape pressed");
+        }
+        if (event.text == Key.Return) {
+            debug("Enter pressed");
+        }
+        accept
+    }
+}
+```
+
+Common key constants:
+
+| Constant | Description |
+|----------|-------------|
+| `Key.Backspace` | Backspace |
+| `Key.Tab` | Tab |
+| `Key.Return` | Enter / Return |
+| `Key.Escape` | Escape |
+| `Key.Delete` | Delete |
+| `Key.Space` | Space bar |
+| `Key.UpArrow` | Up arrow key |
+| `Key.DownArrow` | Down arrow key |
+| `Key.LeftArrow` | Left arrow key |
+| `Key.RightArrow` | Right arrow key |
+| `Key.Home` | Home key |
+| `Key.End` | End key |
+| `Key.PageUp` | Page Up |
+| `Key.PageDown` | Page Down |
+| `Key.F1` – `Key.F24` | Function keys |
+| `Key.A` – `Key.Z` | Alphabetic keys (lowercase characters) |
+
+See [Keyboard Input](/reference/keyboard-input) for a complete guide to key handling.

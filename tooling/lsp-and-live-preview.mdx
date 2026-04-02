@@ -1,0 +1,217 @@
+---
+title: "LSP Server and Live Preview"
+description: "Install and configure slint-lsp for code completion, diagnostics, and live preview. Use slint-viewer for standalone hot-reload previewing."
+---
+
+The Slint toolchain includes two programs for editor integration and live previewing:
+
+- **`slint-lsp`** — a Language Server Protocol server that provides editor features like completion, diagnostics, go-to-definition, and live preview.
+- **`slint-viewer`** — a standalone viewer for `.slint` files with automatic hot-reload.
+
+## slint-lsp
+
+`slint-lsp` implements the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/), which lets any LSP-capable editor communicate with it for rich Slint language support.
+
+### Features
+
+<CardGroup cols={2}>
+  <Card title="Syntax diagnostics" icon="triangle-exclamation">
+    Inline errors and warnings as you type, reported back to your editor.
+  </Card>
+  <Card title="Code completion" icon="wand-magic-sparkles">
+    Context-aware completions for element types, properties, callbacks, and imported components.
+  </Card>
+  <Card title="Go-to-definition" icon="arrow-right">
+    Jump to the definition of any component, property, or imported symbol.
+  </Card>
+  <Card title="Live preview" icon="eye">
+    Open an interactive preview of any component without recompiling your project.
+  </Card>
+  <Card title="Code formatting" icon="align-left">
+    Format `.slint` files via the LSP or the `slint-lsp format` command.
+  </Card>
+  <Card title="Semantic highlighting" icon="paintbrush">
+    Semantic token coloring on top of syntax highlighting.
+  </Card>
+</CardGroup>
+
+### Installation
+
+<Tabs>
+  <Tab title="Cargo (recommended)">
+    If you have Rust installed, install the latest released version from crates.io:
+
+    ```bash
+    cargo install slint-lsp
+    ```
+
+    The binary is placed in `~/.cargo/bin/slint-lsp`. Make sure that directory is on your `PATH`.
+
+    To install the latest development version directly from the repository:
+
+    ```bash
+    cargo install slint-lsp --git https://github.com/slint-ui/slint --force
+    ```
+  </Tab>
+
+  <Tab title="Pre-built binaries">
+    Pre-built binaries are available for Linux and Windows on the [Slint releases page](https://github.com/slint-ui/slint/releases/latest).
+
+    <Steps>
+      <Step title="Open the releases page">
+        Go to [https://github.com/slint-ui/slint/releases/latest](https://github.com/slint-ui/slint/releases/latest).
+      </Step>
+      <Step title="Download the binary">
+        Under **Assets**, download:
+        - `slint-lsp-linux.tar.gz` for Linux x86-64
+        - `slint-lsp-windows-x86_64.zip` for Windows x86-64
+      </Step>
+      <Step title="Extract and place on PATH">
+        Extract the archive and move the `slint-lsp` binary to a directory on your `PATH`, such as `/usr/local/bin` on Linux.
+      </Step>
+    </Steps>
+
+    **Linux dependencies**
+
+    On Debian/Ubuntu, install the required libraries:
+
+    ```bash
+    sudo apt install -y build-essential libx11-xcb1 libx11-dev libxcb1-dev \
+      libxkbcommon0 libinput10 libinput-dev libgbm1 libgbm-dev
+    ```
+  </Tab>
+</Tabs>
+
+### Editor configuration
+
+Once `slint-lsp` is installed, configure your editor to use it. The binary takes no arguments. See [Editor Setup](/tooling/editor-setup) for per-editor instructions.
+
+For editors not listed there, consult your editor's LSP documentation and point the client at the `slint-lsp` binary with the `slint` filetype or `.slint` extension.
+
+### Formatting Slint files
+
+`slint-lsp` includes a code formatter. You can use it from the command line or through your editor's format command.
+
+**Command-line usage:**
+
+```bash
+# Print formatted output to stdout
+slint-lsp format path/to/file.slint
+
+# Format in-place
+slint-lsp format -i path/to/file.slint
+
+# Read from stdin, write to stdout
+slint-lsp format /dev/stdin
+```
+
+<Note>
+  The formatter handles `.slint` files directly. For `.md` and `.rs` files it searches for embedded `.slint` code blocks and formats them. All other file types are left untouched.
+</Note>
+
+### Live preview from the editor
+
+When `slint-lsp` is running in your editor, you can trigger a live preview directly from the editor UI. The exact mechanism varies by editor:
+
+| Editor | How to trigger live preview |
+|---|---|
+| VS Code | Click **Show Preview** in the editor title bar, or use the command palette |
+| Helix | Place cursor on component name → code actions (`<space>a`) → **Show Preview** |
+| Neovim | Place cursor on component name → `gra` (or configured code action binding) → **Show Preview** |
+| Kate | Cursor on component name → `Alt+Enter` → **Show Preview**, or **LSP Client > Code Action > Show Preview** |
+| Sublime Text | Place cursor on component name → click **Show preview** button on the right side of the editor pane |
+
+The live preview opens an interactive window showing the component. It automatically updates as you edit the file.
+
+---
+
+## slint-viewer
+
+`slint-viewer` is a standalone program for previewing `.slint` files from the terminal. It is especially useful for iterating on UI without a full project build, or for scripting UI from shell scripts.
+
+### Installation
+
+<Tabs>
+  <Tab title="Cargo">
+    ```bash
+    cargo install slint-viewer
+    ```
+  </Tab>
+  <Tab title="Pre-built binaries">
+    Download from the [Slint releases page](https://github.com/slint-ui/slint/releases/latest):
+    - `slint-viewer-linux.tar.gz` for Linux x86-64
+    - `slint-viewer-windows.zip` for Windows x86-64
+
+    Extract and place the binary on your `PATH`.
+  </Tab>
+</Tabs>
+
+### Basic usage
+
+Open a `.slint` file:
+
+```bash
+slint-viewer path/to/myfile.slint
+```
+
+Enable automatic reload on file changes:
+
+```bash
+slint-viewer --auto-reload path/to/myfile.slint
+```
+
+<Tip>
+  `--auto-reload` watches the file system and reloads the preview whenever the file or any of its imports change. This is the recommended mode for active UI development.
+</Tip>
+
+### Command-line reference
+
+| Flag | Description |
+|---|---|
+| `--auto-reload` | Watch the file and reload on change. Incompatible with `--save-data`. |
+| `--component <name>` | Load the named component. Defaults to the last exported component in the file. |
+| `--style <style>` | Set the visual style. Defaults to `fluent`. |
+| `--backend <backend>` | Override the Slint rendering backend. |
+| `-I <path>` | Add an include path for imported `.slint` files or images. |
+| `-L <library=path>` | Add a library path for `@library` imports. |
+| `--load-data <file>` | Initialize public properties from a JSON file. |
+| `--save-data <file>` | On exit, write the values of public properties to a JSON file. |
+| `--on <callback> <command>` | Execute a shell command when the named callback fires. |
+
+### Callback handlers
+
+You can bind shell commands to callbacks defined in your `.slint` file using `--on`. Arguments `$1`, `$2`, ... map to the callback parameters (shell-escaped).
+
+Example `.slint` file:
+
+```slint
+export component MyApp inherits Window {
+    callback open-url(string);
+}
+```
+
+Run with a callback handler:
+
+```bash
+slint-viewer --on open-url 'xdg-open $1' myfile.slint
+```
+
+<Warning>
+  Use single quotes (or escape the `$`) to prevent the shell from expanding `$1` before passing it to `slint-viewer`.
+</Warning>
+
+### Loading files from stdin
+
+Pass `-` as the file path to read the `.slint` source from standard input:
+
+```bash
+cat myfile.slint | slint-viewer -
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Window closed normally, or dialog accepted (Ok/Yes/Close) |
+| `1` | Command-line argument parsing error, or dialog rejected (Cancel/No) |
+| `-1` | `.slint` compilation failed (errors printed to stderr) |

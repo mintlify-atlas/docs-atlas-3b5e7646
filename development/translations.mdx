@@ -1,0 +1,167 @@
+---
+title: "Translations and Internationalization"
+description: "Use Slint's @tr() macro and translation infrastructure to make your application available in multiple languages."
+---
+
+Slint's translation infrastructure makes your application available in different languages. You can use runtime translations via `gettext`, or bundle translations directly into your executable.
+
+## Overview
+
+<Steps>
+  <Step title="Annotate strings with @tr()">
+    Mark all user-visible strings in your `.slint` files.
+  </Step>
+  <Step title="Extract strings">
+    Run `slint-tr-extractor` to generate `.pot` template files.
+  </Step>
+  <Step title="Translate">
+    Use a tool like Poedit, Lokalize, or Transifex to create `.po` files per language.
+  </Step>
+  <Step title="Convert or bundle">
+    For gettext: convert `.po` → `.mo` with `msgfmt`. For bundled: configure in build.
+  </Step>
+  <Step title="Load at runtime">
+    Use Slint's API to select the locale and activate the translation.
+  </Step>
+</Steps>
+
+## Install the Extractor
+
+```bash
+cargo install slint-tr-extractor
+```
+
+## Annotating Strings
+
+Use `@tr("...")` in `.slint` files to mark strings for translation:
+
+```slint
+export component Example {
+    property <string> name;
+
+    Text {
+        text: @tr("Hello, {}!", name);
+    }
+}
+```
+
+### Placeholders
+
+Use `{}` for positional substitution. Translators can reorder placeholders:
+
+```slint
+Text {
+    text: @tr("{} of {} items selected", selected-count, total-count);
+}
+```
+
+### Plurals
+
+Use `|` and `%` for plural forms:
+
+```slint
+export component Example inherits Text {
+    in property <int> count;
+    text: @tr("One item" | "{n} items" % count);
+}
+```
+
+Use `{n}` to include the count in the plural string:
+
+```slint
+text: @tr("{0} has one point" | "{0} has {n} points" % score, player-name);
+```
+
+### Context
+
+Disambiguate strings with the same text but different meanings:
+
+```slint
+export component MenuItem {
+    property <string> name: @tr("Default Name");
+    property <string> tooltip: @tr("ToolTip" => "ToolTip for {}", name);
+}
+```
+
+The context (`"ToolTip"`) appears as `msgctx` in the `.pot` file. Without a context, the surrounding component name is used.
+
+## Extracting Translatable Strings
+
+Run the extractor in your UI directory:
+
+```bash
+slint-tr-extractor ui/main.slint -o translations/messages.pot
+```
+
+## Runtime gettext Translations
+
+<Tabs>
+  <Tab title="Rust">
+    Add the `gettext` feature to Slint in `Cargo.toml`:
+
+    ```toml
+    [dependencies]
+    slint = { version = "1", features = ["gettext"] }
+    ```
+
+    Load the translation at startup:
+
+    ```rust
+    fn main() {
+        let locale = std::env::var("LANG").unwrap_or_default();
+        slint::setlocale(&locale);
+        // load .mo file from disk or embedded bytes
+        let mo_data = std::fs::read("translations/fr.mo").unwrap();
+        slint::load_gettext_mo(std::io::Cursor::new(mo_data));
+
+        let app = MyApp::new().unwrap();
+        app.run().unwrap();
+    }
+    ```
+  </Tab>
+  <Tab title="C++">
+    Enable the `SLINT_FEATURE_TRANSLATION_GETTEXT` CMake option, then call:
+
+    ```cpp
+    #include <slint.h>
+    int main() {
+        bindtextdomain("myapp", "translations");
+        textdomain("myapp");
+        slint::select_translation("fr");
+        auto app = MyApp::create();
+        app->run();
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Bundled Translations
+
+Bundle `.po` files directly into the binary — useful for embedded targets without a filesystem.
+
+<Tabs>
+  <Tab title="Rust">
+    Configure bundling in `build.rs`:
+
+    ```rust
+    fn main() {
+        let config = slint_build::CompilerConfiguration::new()
+            .with_bundled_translations("translations/");
+        slint_build::compile_with_config("ui/main.slint", config).unwrap();
+    }
+    ```
+  </Tab>
+  <Tab title="C++">
+    Set in CMakeLists.txt:
+
+    ```cmake
+    set_target_properties(my_target PROPERTIES
+        SLINT_BUNDLE_TRANSLATIONS ON
+    )
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+Bundled translations are compiled into the binary at build time. The `.po` files must be present when you build the project.
+</Note>

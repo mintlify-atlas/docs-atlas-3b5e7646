@@ -1,0 +1,220 @@
+---
+title: "Colors and Brushes"
+description: "Color literals, named CSS colors, color methods (brighter, darker, mix, with-alpha), linear gradients, radial gradients, and conic gradients in Slint."
+---
+
+In Slint, colors follow CSS syntax. Many element properties accept a `brush` type, which can be either a plain color or a gradient.
+
+```slint
+export component Example inherits Window {
+    background: blue;
+    property <color> c1: #ffaaff;
+    property <brush> b2: Colors.red;
+}
+```
+
+## Color literals
+
+Colors can be specified as hex literals:
+
+| Format | Example | Description |
+|--------|---------|-------------|
+| `#RGB` | `#f0a` | 4-bit per channel (expands to `#ff00aa`) |
+| `#RRGGBB` | `#ff00aa` | 8-bit per channel |
+| `#RGBA` | `#f0a8` | 4-bit per channel with alpha |
+| `#RRGGBBAA` | `#ff00aa88` | 8-bit per channel with alpha |
+
+## Named colors
+
+CSS color names are available in scope in expressions of type `color` or `brush`:
+
+```slint
+Rectangle { background: cornflowerblue; }
+Rectangle { background: tomato; }
+```
+
+Outside a `color`/`brush` expression, use the `Colors` namespace:
+
+```slint
+background: Colors.aquamarine;
+background: Colors.bisque;
+```
+
+The full list of names follows the [CSS Color Level 3 specification](https://www.w3.org/TR/css-color-3/#svg-color).
+
+## Color properties
+
+Every `color` value exposes read-only properties (range 0–255):
+
+- `red` — red channel
+- `green` — green channel
+- `blue` — blue channel
+- `alpha` — alpha channel
+
+## Color constructor functions
+
+### rgb / rgba
+
+```
+rgb(int, int, int) -> color
+rgba(int, int, int, float) -> color
+```
+
+Returns a color from red, green, blue (0–255 or percentage), and optional alpha (0–1). These are aliases — both accept 3 or 4 parameters. Unlike CSS, commas are mandatory.
+
+```slint
+property <color> c: rgb(255, 128, 0);
+property <color> d: rgba(255, 128, 0, 0.5);
+```
+
+### hsv
+
+```
+hsv(h: float, s: float, v: float) -> color
+hsv(h: float, s: float, v: float, a: float) -> color
+```
+
+Returns a color from hue (0–360, wraps around), saturation (0–1), value (0–1), and optional alpha (0–1).
+
+### oklch
+
+```
+oklch(l: float, c: float, h: float) -> color
+oklch(l: float, c: float, h: float, a: float) -> color
+```
+
+Returns a color in the [Oklch perceptually uniform color space](https://en.wikipedia.org/wiki/Oklab_color_space):
+
+- `l` (lightness): 0–1 (or 0%–100%)
+- `c` (chroma): 0–~0.4 (or 0%–100%)
+- `h` (hue): 0–360 degrees, or an angle literal such as `180deg`
+- `a` (alpha): 0–1, defaults to 1
+
+## Color methods
+
+All `color` and `brush` values expose the following methods:
+
+### brighter(factor: float) -> brush
+
+Returns a new color with brightness increased by `factor`. Converts to HSV and multiplies the value channel by `(1 + factor)`.
+
+```slint
+property <brush> lighter: Colors.blue.brighter(0.5);  // 50% brighter
+```
+
+### darker(factor: float) -> brush
+
+Returns a new color with brightness decreased by `factor`. Divides the HSV value channel by `(1 + factor)`.
+
+```slint
+property <brush> dimmer: Colors.red.darker(0.3);  // 30% darker
+```
+
+### mix(other: brush, factor: float) -> brush
+
+Returns a blend of this color and `other`. The `factor` (clamped 0–1) is applied to this color; `1 - factor` is applied to `other`.
+
+```slint
+// 70% red, 30% green
+property <brush> warm: red.mix(green, 70%);
+```
+
+### transparentize(factor: float) -> brush
+
+Returns a new color with opacity reduced by `factor`. Multiplies the alpha channel by `(1 - factor)`.
+
+### with-alpha(alpha: float) -> brush
+
+Returns a new color with the alpha channel set to `alpha` (0–1).
+
+```slint
+property <brush> semi: Colors.blue.with-alpha(0.5);
+```
+
+### to-hsv() -> struct
+
+Converts to HSV and returns `{ hue: float, saturation: float, value: float, alpha: float }`. `hue` is 0–360; others are 0–1.
+
+### to-oklch() -> struct
+
+Converts to Oklch and returns `{ lightness: float, chroma: float, hue: float, alpha: float }`.
+
+## Brush type vs color type
+
+`color` holds a single RGBA value. `brush` is a superset — it can hold a color **or** a gradient. Properties like `background` and `border-color` are of type `brush`, so they accept both plain colors and gradients.
+
+```slint
+Rectangle {
+    background: red;                                          // color
+    border-color: @linear-gradient(90deg, blue 0%, red 100%); // gradient brush
+}
+```
+
+## Linear gradients
+
+```
+@linear-gradient(angle, color percentage, color percentage, ...)
+```
+
+The first parameter is an angle (the direction of the gradient line). Each color stop is a `color` followed by a `percentage`.
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+
+    Rectangle {
+        background: @linear-gradient(90deg, #3f87a6 0%, #ebf8e1 50%, #f69d3c 100%);
+    }
+}
+```
+
+## Radial gradients
+
+```
+@radial-gradient(circle, color percentage, color percentage, ...)
+```
+
+The first parameter is always `circle` (only circular gradients are supported). Colors are interpolated outward from the center.
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+    Rectangle {
+        background: @radial-gradient(circle, #f00 0%, #0f0 50%, #00f 100%);
+    }
+}
+```
+
+## Conic gradients
+
+```
+@conic-gradient([from angle,] color angle, color angle, ...)
+```
+
+Colors rotate around the center point. Each stop is a `color` followed by an angle (0deg–360deg). The optional `from` parameter rotates the entire gradient.
+
+```slint
+export component Example inherits Window {
+    preferred-width: 100px;
+    preferred-height: 100px;
+    Rectangle {
+        // Color wheel: red at top, green at 120deg, blue at 240deg
+        background: @conic-gradient(#f00 0deg, #0f0 120deg, #00f 240deg, #f00 360deg);
+    }
+}
+```
+
+Rotate the gradient with `from`:
+
+```slint
+Rectangle {
+    // Same wheel, but red starts at the right (90deg)
+    background: @conic-gradient(from 90deg, #f00 0deg, #0f0 120deg, #00f 240deg, #f00 360deg);
+}
+```
+
+<Warning>
+Negative angles cannot be used directly in conic gradients (e.g., `#f00 -90deg`). Use a positive equivalent (`270deg`), a variable, or explicit subtraction (`0deg - 90deg`).
+</Warning>

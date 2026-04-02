@@ -1,0 +1,204 @@
+---
+title: "LinuxKMS Backend"
+description: "Direct rendering on Linux via KMS/DRM without a display server. Designed for embedded Linux systems, kiosks, and any environment without Wayland or X11."
+---
+
+The LinuxKMS backend runs exclusively on Linux and renders directly to the display using the kernel's DRM/KMS infrastructure. No windowing system such as Wayland or X11 is required. This makes it well-suited for embedded products, digital signage, and kiosk applications where the Slint application owns the entire screen.
+
+The backend supports several rendering paths:
+
+- OpenGL via KMS/DRI (EGL + GBM)
+- Vulkan via wgpu and the Vulkan KHR Display Extension
+- DRM dumb buffers for CPU/software rendering, with fallback to the legacy Linux framebuffer (`/dev/fbX`)
+
+Input is handled through `libinput`/`libudev` for mice, touch screens, and keyboards. Optionally, `libseat` is used to acquire GPU and input device access without requiring root privileges.
+
+<Warning>
+The LinuxKMS backend is **experimental**. It has not been tested on a wide variety of hardware and there are [known open issues](https://github.com/slint-ui/slint/labels/a%3Abackend-linuxkms).
+</Warning>
+
+## Enabling the LinuxKMS backend
+
+The LinuxKMS backend is not enabled by default. Add it to your `Cargo.toml`:
+
+```toml
+[dependencies]
+# With libseat (recommended; does not require root)
+slint = { version = "1", features = [
+    "backend-linuxkms",
+    "renderer-software",   # or renderer-femtovg, renderer-skia
+] }
+```
+
+```toml
+# Without libseat (requires root or privileged DRM access)
+slint = { version = "1", features = [
+    "backend-linuxkms-noseat",
+    "renderer-software",
+] }
+```
+
+## System dependencies
+
+The backend requires several system libraries. Use `pkg-config` to locate them during compilation.
+
+| pkg-config name | Debian/Ubuntu package | Notes |
+|---|---|---|
+| `gbm` | `libgbm-dev` | Required for OpenGL/EGL rendering |
+| `xkbcommon` | `libxkbcommon-dev` | Required for keyboard input |
+| `libudev` | `libudev-dev` | Required for input device enumeration |
+| `libseat` | `libseat-dev` | Optional; omit if using `backend-linuxkms-noseat` |
+
+Install on Debian/Ubuntu:
+
+```bash
+sudo apt install libgbm-dev libxkbcommon-dev libudev-dev libseat-dev
+```
+
+<Note>
+If `libseat` is not available on your target system, use the `backend-linuxkms-noseat` feature instead of `backend-linuxkms`. Without libseat, the application must run as root or as a user with direct access to all DRM and input device files.
+</Note>
+
+## Available renderers
+
+<CardGroup cols={3}>
+  <Card title="FemtoVG" icon="circle-nodes">
+    OpenGL ES 2.0 via EGL + GBM. Also supports Vulkan via wgpu. Enable with `renderer-femtovg`.
+  </Card>
+  <Card title="Skia" icon="paintbrush">
+    OpenGL ES 2.0 or Vulkan. Enable with `renderer-skia` (defaults to OpenGL) or select a specific surface below.
+  </Card>
+  <Card title="Software" icon="cpu">
+    CPU rendering via DRM dumb buffers. No GPU required. Enable with `renderer-software`.
+  </Card>
+</CardGroup>
+
+Select the renderer at runtime via `SLINT_BACKEND`:
+
+| Renderer | `SLINT_BACKEND` value | Required graphics API |
+|---|---|---|
+| FemtoVG | `linuxkms-femtovg` | OpenGL ES 2.0 |
+| FemtoVG (wgpu) | `linuxkms-femtovg-wgpu` | Vulkan |
+| Skia (OpenGL) | `linuxkms-skia-opengl` | OpenGL ES 2.0 |
+| Skia (Vulkan) | `linuxkms-skia-vulkan` | Vulkan |
+| Skia (software) | `linuxkms-skia-software` | None |
+| Software | `linuxkms-software` | None |
+
+<Note>
+A mouse cursor is rendered correctly only when using the Skia or FemtoVG renderers. The software renderer does not render the mouse cursor.
+</Note>
+
+## Display selection
+
+By default, Slint selects the first connected display and configures it at its preferred resolution, or its highest resolution if no preferred mode is available.
+
+**List available outputs:**
+
+```bash
+SLINT_DRM_OUTPUT=list ./my-app
+```
+
+Example output:
+
+```
+DRM Output List Requested:
+eDP-1 (connected: true)
+DP-1 (connected: false)
+DP-3 (connected: true)
+```
+
+**Select a specific output:**
+
+```bash
+SLINT_DRM_OUTPUT=DP-3 ./my-app
+```
+
+**List available modes for the selected output:**
+
+```bash
+SLINT_DRM_MODE=list ./my-app
+```
+
+Example output:
+
+```
+DRM Mode List Requested:
+Index: 0 Width: 3840 Height: 2160 Refresh Rate: 60
+Index: 1 Width: 3840 Height: 2160 Refresh Rate: 50
+Index: 4 Width: 1920 Height: 1080 Refresh Rate: 60
+```
+
+**Select a specific mode by index:**
+
+```bash
+SLINT_DRM_MODE=4 SLINT_DRM_OUTPUT=DP-3 ./my-app
+```
+
+## Display rotation
+
+If the physical display orientation does not match your UI's intended orientation, instruct Slint to rotate rendering output:
+
+```bash
+SLINT_KMS_ROTATION=90 ./my-app
+```
+
+Accepted values: `0`, `90`, `180`, `270` (degrees clockwise).
+
+<Note>
+`SLINT_KMS_ROTATION` rotates only the rendered output. If a touch screen is attached to the same display, configure libinput separately to apply a matching rotation to touch events.
+</Note>
+
+To rotate touch input for a 90-degree clockwise rotation, write a udev rule:
+
+```bash
+echo 'ENV{LIBINPUT_CALIBRATION_MATRIX}="0 -1 1 1 0 0"' > /etc/udev/rules.d/libinput.rules
+udevadm control --reload-rules
+udevadm trigger
+```
+
+Refer to the [libinput documentation](https://wayland.freedesktop.org/libinput/doc/latest/device-configuration-via-udev.html#static-device-configuration-via-udev) for the full matrix syntax.
+
+## Keyboard configuration
+
+The keyboard defaults to a US model and layout. Configure other layouts using standard XKB environment variables:
+
+| Variable | Description |
+|---|---|
+| `XKB_DEFAULT_LAYOUT` | Comma-separated list of layout codes (e.g. `de`, `fr`, `us`). |
+| `XKB_DEFAULT_MODEL` | Keyboard model code (e.g. `pc105`). |
+| `XKB_DEFAULT_VARIANT` | Comma-separated list of layout variant codes. |
+| `XKB_DEFAULT_OPTIONS` | Comma-separated list of option codes (e.g. `ctrl:nocaps`). |
+
+See [xkeyboard-config(7)](https://manpages.debian.org/testing/xkb-data/xkeyboard-config.7.en.html) for the full list of accepted values.
+
+## Legacy Linux framebuffer
+
+For software rendering, DRM dumb buffers are preferred. If the DRM driver does not support dumb buffers, the backend falls back to the legacy framebuffer interface (`/dev/fbX`) automatically.
+
+To force the legacy framebuffer interface:
+
+```bash
+SLINT_BACKEND_LINUXFB=1 ./my-app
+```
+
+## Configuration reference
+
+| Environment variable | Accepted values | Description |
+|---|---|---|
+| `SLINT_BACKEND` | `linuxkms`, `linuxkms-femtovg`, `linuxkms-femtovg-wgpu`, `linuxkms-skia-opengl`, `linuxkms-skia-vulkan`, `linuxkms-skia-software`, `linuxkms-software` | Selects the backend and optionally the renderer. |
+| `SLINT_DRM_OUTPUT` | output name or `list` | Selects the DRM output. Set to `list` to print available outputs. |
+| `SLINT_DRM_MODE` | mode index or `list` | Selects the display resolution/refresh mode by index. Set to `list` to print available modes. |
+| `SLINT_KMS_ROTATION` | `0`, `90`, `180`, `270` | Rotates the rendered output by the given number of degrees clockwise. |
+| `SLINT_BACKEND_LINUXFB` | `1` | Forces use of the legacy `/dev/fbX` framebuffer interface instead of DRM dumb buffers. |
+
+## Limitations compared to windowed backends
+
+- Only one fullscreen window per display; no floating or overlapping windows.
+- No window decorations (title bars, resize handles, minimize/maximize buttons).
+- No system tray, taskbar, or desktop environment integration.
+- Copy/paste clipboard is not available.
+- Mouse cursor rendering requires Skia or FemtoVG; the software renderer does not draw the cursor.
+- Accessibility APIs (screen readers) are not available.
+- Experimental status: not all hardware configurations have been tested.
+
+For cross-platform or desktop deployments, use the [Winit backend](/reference/backend-winit) instead.

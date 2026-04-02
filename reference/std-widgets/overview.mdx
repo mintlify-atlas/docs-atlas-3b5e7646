@@ -1,0 +1,100 @@
+---
+title: "Standard Widgets Overview"
+description: "Slint's built-in widget library provides ready-to-use UI components that adapt their appearance to the active widget style."
+---
+
+Slint provides a series of built-in widgets that you can import from `"std-widgets.slint"`. Each widget adapts its visual appearance to the selected [widget style](/reference/std-widgets/style).
+
+## Import syntax
+
+Import only the widgets you need by listing them in a single import statement:
+
+```slint
+import { Button, CheckBox, Slider } from "std-widgets.slint";
+```
+
+You can import any combination of widgets, layout helpers, and globals from the same module:
+
+```slint
+import {
+    Button, CheckBox, Switch, Slider, SpinBox,
+    ComboBox, LineEdit, TextEdit, ProgressIndicator,
+    ListView, StandardListView, StandardTableView,
+    ScrollView, TabWidget,
+    GroupBox, HorizontalBox, VerticalBox, GridBox,
+    Palette, StyleMetrics
+} from "std-widgets.slint";
+```
+
+## Using Palette in custom widgets
+
+The `Palette` and `StyleMetrics` globals let you build your own components that match the active style's colors and spacing:
+
+```slint
+import { Palette, HorizontalBox } from "std-widgets.slint";
+
+export component MyCustomWidget {
+    in property <string> text <=> label.text;
+
+    Rectangle {
+        background: Palette.control-background;
+
+        HorizontalBox {
+            label := Text {
+                color: Palette.control-foreground;
+            }
+        }
+    }
+}
+```
+
+## Available widgets
+
+<CardGroup cols={2}>
+  <Card title="Basic Widgets" icon="square-check" href="/reference/std-widgets/basic-widgets">
+    Interactive controls: Button, CheckBox, Switch, Slider, SpinBox, ComboBox, LineEdit, TextEdit, ProgressIndicator, Spinner, and StandardButton.
+  </Card>
+  <Card title="View Widgets" icon="table" href="/reference/std-widgets/views">
+    Data display and navigation: ListView, StandardListView, StandardTableView, ScrollView, and TabWidget.
+  </Card>
+  <Card title="Layout Widgets" icon="layout" href="/reference/std-widgets/layouts">
+    Structure and grouping: HorizontalBox, VerticalBox, GridBox, and GroupBox.
+  </Card>
+  <Card title="Widget Styles" icon="palette" href="/reference/std-widgets/style">
+    Choose from fluent, material, cupertino, cosmic, or native styles at compile time.
+  </Card>
+</CardGroup>
+
+## Quick reference
+
+| Widget | Category | Description |
+|--------|----------|-------------|
+| `Button` | Basic | Clickable button with text and optional icon |
+| `CheckBox` | Basic | Toggle with a visible checkbox and label |
+| `Switch` | Basic | On/off toggle that resembles a physical switch |
+| `Slider` | Basic | Draggable handle to select a numeric value in a range |
+| `SpinBox` | Basic | Numeric input with increment/decrement buttons |
+| `ComboBox` | Basic | Drop-down selector from a list of string options |
+| `LineEdit` | Basic | Single-line text input field |
+| `TextEdit` | Basic | Multi-line text editor |
+| `ProgressIndicator` | Basic | Horizontal bar showing task progress |
+| `Spinner` | Basic | Circular progress indicator |
+| `StandardButton` | Basic | Pre-defined button (ok, cancel, apply, etc.) |
+| `ListView` | Views | Scrollable list with a custom delegate |
+| `StandardListView` | Views | Scrollable list with a built-in delegate |
+| `StandardTableView` | Views | Sortable data table with column headers |
+| `ScrollView` | Views | Scrollable container for arbitrary content |
+| `TabWidget` | Views | Tabbed container showing one `Tab` at a time |
+| `HorizontalBox` | Layouts | Horizontal layout with style-aware spacing |
+| `VerticalBox` | Layouts | Vertical layout with style-aware spacing |
+| `GridBox` | Layouts | Grid layout with style-aware spacing |
+| `GroupBox` | Layouts | Labeled container that groups related widgets |
+| `Palette` | Globals | Color tokens for the active style |
+| `StyleMetrics` | Globals | Spacing and sizing tokens for the active style |
+| `AboutSlint` | Misc | "Made with Slint" attribution badge |
+| `DatePickerPopup` | Misc | Modal date picker popup |
+| `TimePickerPopup` | Misc | Modal time picker popup |
+
+<Note>
+All widgets support the properties common to all built-in elements, such as `width`, `height`, `x`, `y`, `visible`, `opacity`, and `accessible-*` properties.
+</Note>

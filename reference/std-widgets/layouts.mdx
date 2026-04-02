@@ -1,0 +1,191 @@
+---
+title: "Layout Widgets"
+description: "Layout and grouping widgets in std-widgets.slint: HorizontalBox, VerticalBox, GridBox, and GroupBox."
+---
+
+Import layout widgets from `"std-widgets.slint"`:
+
+```slint
+import { HorizontalBox, VerticalBox, GridBox, GroupBox } from "std-widgets.slint";
+```
+
+The box layouts (`HorizontalBox`, `VerticalBox`, `GridBox`) are wrappers around the built-in layout elements. They automatically apply the style's default spacing and padding from `StyleMetrics`, so your UI is consistently spaced without needing to set these values manually.
+
+<AccordionGroup>
+
+<Accordion title="HorizontalBox">
+
+A horizontal layout that uses the active style's default spacing and padding. Children are arranged left to right.
+
+```slint
+import { HorizontalBox, Button } from "std-widgets.slint";
+
+export component Toolbar inherits Window {
+    width: 300px;
+    height: 50px;
+
+    HorizontalBox {
+        Button { text: "New"; }
+        Button { text: "Open"; }
+        Button { text: "Save"; }
+    }
+}
+```
+
+**Mixing fixed and stretching elements:**
+
+```slint
+import { HorizontalBox, Button, LineEdit } from "std-widgets.slint";
+
+export component SearchBar inherits Rectangle {
+    HorizontalBox {
+        LineEdit {
+            placeholder-text: "Search...";
+            horizontal-stretch: 1;
+        }
+        Button { text: "Go"; }
+    }
+}
+```
+
+`HorizontalBox` accepts the same properties as the built-in `HorizontalLayout` element, with `spacing` and `padding` pre-set to the style's defaults.
+
+</Accordion>
+
+<Accordion title="VerticalBox">
+
+A vertical layout that uses the active style's default spacing and padding. Children are arranged top to bottom.
+
+```slint
+import { VerticalBox, CheckBox, Button } from "std-widgets.slint";
+
+export component Form inherits Window {
+    width: 200px;
+    height: 160px;
+
+    VerticalBox {
+        CheckBox { text: "Option A"; }
+        CheckBox { text: "Option B"; }
+        CheckBox { text: "Option C"; }
+        Button   { text: "Apply"; }
+    }
+}
+```
+
+`VerticalBox` accepts the same properties as the built-in `VerticalLayout` element, with `spacing` and `padding` pre-set to the style's defaults.
+
+</Accordion>
+
+<Accordion title="GridBox">
+
+A grid layout that uses the active style's default spacing and padding. Children are placed using `row`, `col`, `rowspan`, and `colspan` properties just like the built-in `GridLayout`.
+
+```slint
+import { GridBox, Button, LineEdit, Text } from "std-widgets.slint";
+
+export component LoginForm inherits Window {
+    width: 280px;
+    height: 120px;
+
+    GridBox {
+        Text    { text: "Username:"; row: 0; col: 0; }
+        LineEdit { placeholder-text: "user@example.com"; row: 0; col: 1; }
+
+        Text    { text: "Password:"; row: 1; col: 0; }
+        LineEdit { input-type: password; row: 1; col: 1; }
+
+        Button  { text: "Log in"; row: 2; col: 1; }
+    }
+}
+```
+
+`GridBox` accepts the same properties as the built-in `GridLayout` element, with `spacing` and `padding` pre-set to the style's defaults.
+
+</Accordion>
+
+<Accordion title="GroupBox">
+
+A labeled container that groups related widgets under a visible title. The frame and title rendering adapts to the active style.
+
+```slint
+import { GroupBox, VerticalBox, CheckBox } from "std-widgets.slint";
+
+export component Example inherits Window {
+    width: 200px;
+    height: 120px;
+
+    GroupBox {
+        title: "Notifications";
+
+        VerticalBox {
+            CheckBox { text: "Email"; checked: true; }
+            CheckBox { text: "Push"; }
+            CheckBox { text: "SMS"; }
+        }
+    }
+}
+```
+
+**Disabled group:**
+
+```slint
+GroupBox {
+    title: "Advanced options";
+    enabled: false;
+
+    VerticalBox {
+        CheckBox { text: "Experimental feature A"; }
+        CheckBox { text: "Experimental feature B"; }
+    }
+}
+```
+
+### Properties
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `title` | `string` | `""` | Text displayed as the group's heading |
+| `enabled` | `bool` | `true` | When `false`, the group and all its children appear and behave as disabled |
+| `content-padding` | `length` | style default | Padding around the group's content on all sides |
+
+</Accordion>
+
+</AccordionGroup>
+
+## Combining layouts
+
+Box layouts are designed to be nested freely. This example combines all three box types with a `GroupBox`:
+
+```slint
+import { VerticalBox, HorizontalBox, GroupBox, Button, CheckBox, Slider, Text } from "std-widgets.slint";
+
+export component SettingsPanel inherits Window {
+    width: 320px;
+    height: 240px;
+
+    VerticalBox {
+        GroupBox {
+            title: "Display";
+
+            VerticalBox {
+                HorizontalBox {
+                    Text { text: "Brightness:"; vertical-alignment: center; }
+                    Slider { minimum: 0; maximum: 100; value: 75; horizontal-stretch: 1; }
+                }
+                CheckBox { text: "Dark mode"; }
+            }
+        }
+
+        HorizontalBox {
+            horizontal-stretch: 0;
+            alignment: end;
+            Button { text: "Cancel"; }
+            Button { text: "Apply"; primary: true; }
+        }
+    }
+}
+```
+
+<Tip>
+Use `horizontal-stretch` and `vertical-stretch` on children to control how available space is distributed. A value of `1` causes an element to grow to fill remaining space; `0` (the default) keeps it at its preferred size.
+</Tip>
